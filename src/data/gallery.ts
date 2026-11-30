@@ -24,6 +24,7 @@ export type GalleryItem = {
   thumbnail?: string;
   alt: string;
   category: GalleryCategory | string;
+  position?: string;
 };
 
 function toDriveGalleryItems(entries: DriveMediaEntry[], category: GalleryCategory): GalleryItem[] {

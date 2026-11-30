@@ -14,7 +14,9 @@ export type Service = {
   summary: string;
   description: string;
   image: string;
+  imagePosition?: string;
   images: string[];
+  imagePositions?: Record<string, string>;
   highlights?: { value: string; label: string }[];
   related: string[];
 };

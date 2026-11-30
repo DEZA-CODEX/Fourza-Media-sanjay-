@@ -117,6 +117,7 @@ function ClientsMarqueeSection({ logos }: { logos: ClientLogoItem[] }) {
                 referrerPolicy="no-referrer"
                 onError={handleDriveImageError}
                 draggable={false}
+                style={{ objectPosition: logo.position || 'center center' }}
                 className="max-h-12 max-w-full object-contain select-none sm:max-h-14"
               />
             </div>

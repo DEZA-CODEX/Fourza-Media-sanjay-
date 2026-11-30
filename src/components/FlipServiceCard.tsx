@@ -93,7 +93,8 @@ export default function FlipServiceCard({ service, index }: FlipServiceCardProps
           referrerPolicy="no-referrer"
           onError={handleDriveImageError}
           draggable={false}
-          className={`absolute inset-0 h-full w-full object-cover object-center transition-[transform,opacity] duration-700 ease-out select-none ${
+          style={{ objectPosition: service.imagePosition || 'center center' }}
+          className={`absolute inset-0 h-full w-full object-cover transition-[transform,opacity] duration-700 ease-out select-none ${
             hovered ? 'scale-105 opacity-60' : 'scale-100 opacity-38'
           }`}
         />

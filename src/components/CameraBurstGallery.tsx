@@ -226,7 +226,8 @@ export default function CameraBurstGallery({ items }: CameraBurstGalleryProps) {
             referrerPolicy="no-referrer"
             onError={handleDriveImageError}
             draggable={false}
-            className="h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.08] select-none"
+            style={{ objectPosition: item.position || 'center center' }}
+            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.08] select-none"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent opacity-75 transition-opacity duration-300 group-hover:opacity-45" />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/12 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />

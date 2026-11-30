@@ -24,6 +24,7 @@ import {
   type CustomContainerPlacement,
 } from '../../data/siteContent';
 import type { UploadedMediaFile } from '../../lib/mediaUpload';
+import { computeFocalPositionFromClick, FocalBadge, FocalPositionControl } from './FocalPositionControl';
 import { ImageDropZone, ImageUploadButton } from './ImageUploadButton';
 
 type ContainerBuilderPanelProps = {
@@ -458,46 +459,67 @@ export default function ContainerBuilderPanel({ containers, onChange }: Containe
                     </div>
 
                     {container.layout === 'banner' ? (
-                      <div className="grid items-center gap-4 border-t border-white/10 pt-5 md:grid-cols-[200px_1fr]">
-                        <div className="aspect-[16/10] overflow-hidden border border-white/15 bg-zinc-950">
+                      <div className="grid items-start gap-4 border-t border-white/10 pt-5 md:grid-cols-[220px_1fr]">
+                        <div
+                          onClick={(e) => {
+                            if (!container.image) return;
+                            const pos = computeFocalPositionFromClick(e);
+                            if (pos) updateContainer(container.id, { imagePosition: pos });
+                          }}
+                          title={container.image ? 'Click anywhere on the banner to set its focal point' : undefined}
+                          className={`group relative aspect-[16/10] overflow-hidden border border-white/15 bg-zinc-950 ${
+                            container.image ? 'cursor-crosshair' : ''
+                          }`}
+                        >
                           {container.image ? (
-                            <img
-                              src={container.image}
-                              alt="Banner preview"
-                              referrerPolicy="no-referrer"
-                              onError={handleDriveImageError}
-                              className="h-full w-full object-cover"
-                            />
+                            <>
+                              <img
+                                src={container.image}
+                                alt="Banner preview"
+                                referrerPolicy="no-referrer"
+                                onError={handleDriveImageError}
+                                style={{ objectPosition: container.imagePosition || 'center center' }}
+                                className="h-full w-full object-cover"
+                              />
+                              <FocalBadge position={container.imagePosition} />
+                            </>
                           ) : (
                             <div className="flex h-full items-center justify-center text-[10px] uppercase tracking-[0.15em] text-white/30">
                               No image set
                             </div>
                           )}
                         </div>
-                        <div className="grid gap-1.5">
-                          <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/45">
-                            Banner Image — Upload or Paste Link
-                          </span>
-                          <div className="flex flex-col gap-2 sm:flex-row">
-                            <input
-                              value={container.image}
-                              onChange={(e) =>
-                                updateContainer(container.id, { image: normalizeImageInput(e.target.value, 1600) })
-                              }
-                              placeholder="https://drive.google.com/file/d/.../view or https://..."
-                              className={inputCls}
-                            />
-                            <ImageUploadButton
-                              folder="containers"
-                              label="Upload Image"
-                              onUploaded={([uploaded]) => {
-                                if (!uploaded) return;
-                                updateContainer(container.id, { image: uploaded.url });
-                                announceUpload('Uploaded banner image. Click "Save & Publish" above to make live.');
-                              }}
-                              onError={reportUploadError}
-                            />
+                        <div className="grid gap-3">
+                          <div className="grid gap-1.5">
+                            <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/45">
+                              Banner Image — Upload or Paste Link
+                            </span>
+                            <div className="flex flex-col gap-2 sm:flex-row">
+                              <input
+                                value={container.image}
+                                onChange={(e) =>
+                                  updateContainer(container.id, { image: normalizeImageInput(e.target.value, 1600) })
+                                }
+                                placeholder="https://drive.google.com/file/d/.../view or https://..."
+                                className={inputCls}
+                              />
+                              <ImageUploadButton
+                                folder="containers"
+                                label="Upload Image"
+                                onUploaded={([uploaded]) => {
+                                  if (!uploaded) return;
+                                  updateContainer(container.id, { image: uploaded.url });
+                                  announceUpload('Uploaded banner image. Click "Save & Publish" above to make live.');
+                                }}
+                                onError={reportUploadError}
+                              />
+                            </div>
                           </div>
+                          <FocalPositionControl
+                            label="Banner Focal Position (or click preview)"
+                            value={container.imagePosition}
+                            onChange={(imagePosition) => updateContainer(container.id, { imagePosition })}
+                          />
                         </div>
                       </div>
                     ) : (
@@ -581,14 +603,23 @@ export default function ContainerBuilderPanel({ containers, onChange }: Containe
                               </div>
 
                               {card.image && (
-                                <div className="aspect-[16/9] overflow-hidden border border-white/10 bg-zinc-950">
+                                <div
+                                  onClick={(e) => {
+                                    const pos = computeFocalPositionFromClick(e);
+                                    if (pos) updateCard(container, card.id, { imagePosition: pos });
+                                  }}
+                                  title="Click anywhere on the image to set its focal point"
+                                  className="group relative aspect-[16/9] cursor-crosshair overflow-hidden border border-white/10 bg-zinc-950"
+                                >
                                   <img
                                     src={card.image}
                                     alt={card.title || 'Card preview'}
                                     referrerPolicy="no-referrer"
                                     onError={handleDriveImageError}
+                                    style={{ objectPosition: card.imagePosition || 'center center' }}
                                     className="h-full w-full object-cover"
                                   />
+                                  <FocalBadge position={card.imagePosition} />
                                 </div>
                               )}
 
@@ -622,6 +653,11 @@ export default function ContainerBuilderPanel({ containers, onChange }: Containe
                                   />
                                 </div>
                               </div>
+                              <FocalPositionControl
+                                compact
+                                value={card.imagePosition}
+                                onChange={(imagePosition) => updateCard(container, card.id, { imagePosition })}
+                              />
                               <div className="grid grid-cols-2 gap-2.5">
                                 <label className={labelCls}>
                                   Tag

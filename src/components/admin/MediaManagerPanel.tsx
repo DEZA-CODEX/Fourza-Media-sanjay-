@@ -5,6 +5,7 @@ import type { ClientLogoItem, HeroSlideItem, SiteContent } from '../../data/site
 import type { GalleryItem } from '../../data/gallery';
 import type { Service } from '../../data/services';
 import type { UploadedMediaFile } from '../../lib/mediaUpload';
+import { computeFocalPositionFromClick, FocalBadge, FocalPositionControl } from './FocalPositionControl';
 import { ImageDropZone, ImageUploadButton } from './ImageUploadButton';
 
 type MediaManagerPanelProps = {
@@ -36,11 +37,13 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
   const [newGalleryAlt, setNewGalleryAlt] = useState('');
   const [newGalleryCat, setNewGalleryCat] = useState('Celebrity Events');
   const [customCategory, setCustomCategory] = useState('');
+  const [newGalleryPos, setNewGalleryPos] = useState('center center');
 
   // Hero quick-add state
   const [newHeroUrl, setNewHeroUrl] = useState('');
   const [newHeroCat, setNewHeroCat] = useState('Featured');
   const [newHeroAlt, setNewHeroAlt] = useState('');
+  const [newHeroPos, setNewHeroPos] = useState('center center');
 
   // Services sub-editor state
   const [selectedSlug, setSelectedSlug] = useState(content.services[0]?.slug ?? '');
@@ -99,12 +102,13 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
         src: normalized,
         alt: newHeroAlt.trim() || 'Fourza Media hero visual',
         category: newHeroCat.trim() || 'Featured',
-        position: 'center center',
+        position: newHeroPos.trim() || 'center center',
         orientation: 'landscape',
       },
     ]);
     setNewHeroUrl('');
     setNewHeroAlt('');
+    setNewHeroPos('center center');
   };
 
   const addGalleryPhoto = () => {
@@ -114,18 +118,21 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
     const thumb = src.startsWith('https://lh3.googleusercontent.com/d/')
       ? src.replace(/=w\d+$/, '=w900')
       : undefined;
+    const pos = newGalleryPos.trim() || 'center center';
     updateGallery([
       {
         src,
         ...(thumb ? { thumbnail: thumb } : {}),
         alt: newGalleryAlt.trim() || `${category} photo by Fourza Media`,
         category,
+        position: pos,
       },
       ...content.galleryItems,
     ]);
     setNewGalleryUrl('');
     setNewGalleryAlt('');
     setCustomCategory('');
+    setNewGalleryPos('center center');
   };
 
   const patchActiveService = (patch: Partial<Service>) => {
@@ -134,6 +141,16 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
       idx === selectedServiceIndex ? { ...svc, ...patch } : svc,
     );
     updateServices(next);
+  };
+
+  const setServiceDetailImagePosition = (imgUrl: string, position: string) => {
+    if (!activeService) return;
+    patchActiveService({
+      imagePositions: {
+        ...(activeService.imagePositions ?? {}),
+        [imgUrl]: position,
+      },
+    });
   };
 
   const addImageToActiveService = () => {
@@ -161,10 +178,12 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
 
   const handleUploadGalleryFiles = (files: UploadedMediaFile[]) => {
     const category = (customCategory.trim() || newGalleryCat).trim() || 'Photography';
+    const pos = newGalleryPos.trim() || 'center center';
     const nextItems: GalleryItem[] = files.map((file) => ({
       src: file.url,
       alt: (files.length === 1 && newGalleryAlt.trim()) || file.alt || `${category} photo by Fourza Media`,
       category,
+      position: pos,
     }));
     updateGallery([...nextItems, ...content.galleryItems]);
     setNewGalleryAlt('');
@@ -176,12 +195,13 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
 
   const handleUploadHeroFiles = (files: UploadedMediaFile[]) => {
     const now = Date.now();
+    const pos = newHeroPos.trim() || 'center center';
     const nextSlides: HeroSlideItem[] = files.map((file, i) => ({
       id: `hero-${now}-${i}`,
       src: file.url,
       alt: (files.length === 1 && newHeroAlt.trim()) || file.alt || 'Fourza Media hero visual',
       category: newHeroCat.trim() || 'Featured',
-      position: 'center center',
+      position: pos,
       orientation: file.orientation,
     }));
     updateHero([...content.heroSlides, ...nextSlides]);
@@ -333,12 +353,21 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
                   className={inputCls}
                 />
               </label>
-              <label className={`${labelCls} md:col-span-9`}>
+              <label className={`${labelCls} md:col-span-6`}>
                 Caption / Alt Text
                 <input
                   value={newGalleryAlt}
                   onChange={(e) => setNewGalleryAlt(e.target.value)}
                   placeholder="Short description of this photo"
+                  className={inputCls}
+                />
+              </label>
+              <label className={`${labelCls} md:col-span-3`}>
+                Focal Position
+                <input
+                  value={newGalleryPos}
+                  onChange={(e) => setNewGalleryPos(e.target.value)}
+                  placeholder="center 30%"
                   className={inputCls}
                 />
               </label>
@@ -360,9 +389,10 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
                   alt="Preview"
                   referrerPolicy="no-referrer"
                   onError={handleDriveImageError}
+                  style={{ objectPosition: newGalleryPos || 'center center' }}
                   className="h-16 w-24 border border-white/15 bg-black object-cover"
                 />
-                <p className="text-[11px] text-white/50">Live preview of the link you pasted.</p>
+                <p className="text-[11px] text-white/50">Live preview with focal position ({newGalleryPos || 'center center'}).</p>
               </div>
             )}
           </div>
@@ -387,18 +417,28 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {visibleGallery.map(({ item, idx }) => (
               <div key={`${item.src}-${idx}`} className="flex flex-col border border-white/10 bg-white/[0.025]">
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-zinc-950">
+                <div
+                  onClick={(e) => {
+                    const pos = computeFocalPositionFromClick(e);
+                    if (!pos) return;
+                    updateGallery(content.galleryItems.map((row, i) => (i === idx ? { ...row, position: pos } : row)));
+                  }}
+                  title="Click anywhere on the image to set its focal point"
+                  className="group relative aspect-[16/10] w-full cursor-crosshair overflow-hidden bg-zinc-950"
+                >
                   <img
                     src={item.thumbnail ?? item.src}
                     alt={item.alt}
                     loading="lazy"
                     referrerPolicy="no-referrer"
                     onError={handleDriveImageError}
+                    style={{ objectPosition: item.position || 'center center' }}
                     className="h-full w-full object-cover"
                   />
-                  <span className="absolute left-2.5 top-2.5 bg-black/75 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.16em] text-brand">
+                  <span className="pointer-events-none absolute left-2.5 top-2.5 bg-black/75 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.16em] text-brand">
                     #{idx + 1} · {item.category}
                   </span>
+                  <FocalBadge position={item.position} />
                 </div>
                 <div className="flex flex-1 flex-col gap-3 p-4">
                   <div className="grid gap-1.5">
@@ -468,6 +508,14 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
                       />
                     </label>
                   </div>
+                  <FocalPositionControl
+                    value={item.position}
+                    onChange={(position) =>
+                      updateGallery(
+                        content.galleryItems.map((row, i) => (i === idx ? { ...row, position } : row)),
+                      )
+                    }
+                  />
                   <div className="mt-auto flex items-center justify-between border-t border-white/10 pt-3">
                     <div className="flex gap-1.5">
                       <button
@@ -527,7 +575,7 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
               <span className="h-px flex-1 bg-white/10" />
             </div>
             <div className="mt-4 grid gap-4 md:grid-cols-12">
-              <label className={`${labelCls} md:col-span-5`}>
+              <label className={`${labelCls} md:col-span-4`}>
                 Image URL or Drive Link
                 <input
                   value={newHeroUrl}
@@ -536,7 +584,7 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
                   className={inputCls}
                 />
               </label>
-              <label className={`${labelCls} md:col-span-3`}>
+              <label className={`${labelCls} md:col-span-2`}>
                 Category Tag
                 <input
                   value={newHeroCat}
@@ -545,7 +593,16 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
                   className={inputCls}
                 />
               </label>
-              <label className={`${labelCls} md:col-span-4`}>
+              <label className={`${labelCls} md:col-span-3`}>
+                Focal Position
+                <input
+                  value={newHeroPos}
+                  onChange={(e) => setNewHeroPos(e.target.value)}
+                  placeholder="center 30%"
+                  className={inputCls}
+                />
+              </label>
+              <label className={`${labelCls} md:col-span-3`}>
                 Alt Description
                 <input
                   value={newHeroAlt}
@@ -568,18 +625,27 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
           <div className="grid gap-4 md:grid-cols-2">
             {content.heroSlides.map((slide, idx) => (
               <div key={slide.id} className="border border-white/10 bg-white/[0.025] p-4">
-                <div className="relative aspect-[16/9] w-full overflow-hidden bg-zinc-950">
+                <div
+                  onClick={(e) => {
+                    const pos = computeFocalPositionFromClick(e);
+                    if (!pos) return;
+                    updateHero(content.heroSlides.map((row, i) => (i === idx ? { ...row, position: pos } : row)));
+                  }}
+                  title="Click anywhere on the slide to set its focal point"
+                  className="group relative aspect-[16/9] w-full cursor-crosshair overflow-hidden bg-zinc-950"
+                >
                   <img
                     src={slide.src}
                     alt={slide.alt}
                     referrerPolicy="no-referrer"
                     onError={handleDriveImageError}
-                    style={{ objectPosition: slide.position }}
+                    style={{ objectPosition: slide.position || 'center center' }}
                     className="h-full w-full object-cover"
                   />
-                  <span className="absolute left-3 top-3 bg-black/75 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.16em] text-brand">
+                  <span className="pointer-events-none absolute left-3 top-3 bg-black/75 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.16em] text-brand">
                     Slide {idx + 1} · {slide.category}
                   </span>
+                  <FocalBadge position={slide.position} />
                 </div>
                 <div className="mt-4 grid gap-3">
                   <div className="grid gap-1.5">
@@ -615,7 +681,7 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <label className={labelCls}>
                       Category
                       <input
@@ -627,21 +693,6 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
                             ),
                           )
                         }
-                        className={inputCls}
-                      />
-                    </label>
-                    <label className={labelCls}>
-                      Focal Position
-                      <input
-                        value={slide.position}
-                        onChange={(e) =>
-                          updateHero(
-                            content.heroSlides.map((row, i) =>
-                              i === idx ? { ...row, position: e.target.value } : row,
-                            ),
-                          )
-                        }
-                        placeholder="center 30%"
                         className={inputCls}
                       />
                     </label>
@@ -665,6 +716,14 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
                       </select>
                     </label>
                   </div>
+                  <FocalPositionControl
+                    value={slide.position}
+                    onChange={(position) =>
+                      updateHero(
+                        content.heroSlides.map((row, i) => (i === idx ? { ...row, position } : row)),
+                      )
+                    }
+                  />
                   <label className={labelCls}>
                     Alt Text
                     <input
@@ -761,37 +820,55 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
                 className={inputCls}
               />
             </label>
-            <div className="grid items-center gap-4 border-y border-white/10 py-4 md:grid-cols-[160px_1fr]">
-              <img
-                src={activeService.image}
-                alt={activeService.title}
-                referrerPolicy="no-referrer"
-                onError={handleDriveImageError}
-                className="aspect-[16/10] w-full border border-white/15 bg-black object-cover"
-              />
-              <div className="grid gap-1.5">
-                <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/45">
-                  Cover Image — Upload or Paste Link
-                </span>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <input
-                    value={activeService.image}
-                    onChange={(e) => patchActiveService({ image: normalizeImageInput(e.target.value, 1600) })}
-                    className={inputCls}
-                  />
-                  <ImageUploadButton
-                    folder="services"
-                    label="Upload Cover"
-                    onUploaded={([uploaded]) => {
-                      if (!uploaded) return;
-                      patchActiveService({ image: uploaded.url });
-                      announceUpload(
-                        `Updated cover image for ${activeService.title}. Click "Save & Publish" above to make live.`,
-                      );
-                    }}
-                    onError={reportUploadError}
-                  />
+            <div className="grid items-start gap-4 border-y border-white/10 py-4 md:grid-cols-[200px_1fr]">
+              <div
+                onClick={(e) => {
+                  const pos = computeFocalPositionFromClick(e);
+                  if (pos) patchActiveService({ imagePosition: pos });
+                }}
+                title="Click anywhere on the cover image to set its focal point"
+                className="group relative aspect-[16/10] w-full cursor-crosshair overflow-hidden border border-white/15 bg-black"
+              >
+                <img
+                  src={activeService.image}
+                  alt={activeService.title}
+                  referrerPolicy="no-referrer"
+                  onError={handleDriveImageError}
+                  style={{ objectPosition: activeService.imagePosition || 'center center' }}
+                  className="h-full w-full object-cover"
+                />
+                <FocalBadge position={activeService.imagePosition} />
+              </div>
+              <div className="grid gap-3">
+                <div className="grid gap-1.5">
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/45">
+                    Cover Image — Upload or Paste Link
+                  </span>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      value={activeService.image}
+                      onChange={(e) => patchActiveService({ image: normalizeImageInput(e.target.value, 1600) })}
+                      className={inputCls}
+                    />
+                    <ImageUploadButton
+                      folder="services"
+                      label="Upload Cover"
+                      onUploaded={([uploaded]) => {
+                        if (!uploaded) return;
+                        patchActiveService({ image: uploaded.url });
+                        announceUpload(
+                          `Updated cover image for ${activeService.title}. Click "Save & Publish" above to make live.`,
+                        );
+                      }}
+                      onError={reportUploadError}
+                    />
+                  </div>
                 </div>
+                <FocalPositionControl
+                  label="Cover Focal Position (or click preview)"
+                  value={activeService.imagePosition}
+                  onChange={(imagePosition) => patchActiveService({ imagePosition })}
+                />
               </div>
             </div>
 
@@ -827,84 +904,112 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
               </div>
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {activeService.images.map((imgUrl, idx) => (
-                  <div key={`${imgUrl}-${idx}`} className="border border-white/10 bg-black/50 p-2.5">
-                    <div className="relative aspect-[16/10] overflow-hidden bg-zinc-950">
-                      <img
-                        src={imgUrl}
-                        alt={`${activeService.title} ${idx + 1}`}
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                        onError={handleDriveImageError}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                    <div className="mt-2 flex gap-1.5">
-                      <input
-                        value={imgUrl}
-                        onChange={(e) => {
-                          const normalized = normalizeImageInput(e.target.value, 1600);
-                          patchActiveService({
-                            images: activeService.images.map((u, i) => (i === idx ? normalized : u)),
-                          });
+                {activeService.images.map((imgUrl, idx) => {
+                  const imgPos = activeService.imagePositions?.[imgUrl];
+                  return (
+                    <div key={`${imgUrl}-${idx}`} className="flex flex-col gap-2 border border-white/10 bg-black/50 p-2.5">
+                      <div
+                        onClick={(e) => {
+                          const pos = computeFocalPositionFromClick(e);
+                          if (pos) setServiceDetailImagePosition(imgUrl, pos);
                         }}
-                        className={inputCls}
+                        title="Click anywhere on the image to set its focal point"
+                        className="group relative aspect-[16/10] cursor-crosshair overflow-hidden bg-zinc-950"
+                      >
+                        <img
+                          src={imgUrl}
+                          alt={`${activeService.title} ${idx + 1}`}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={handleDriveImageError}
+                          style={{ objectPosition: imgPos || 'center center' }}
+                          className="h-full w-full object-cover"
+                        />
+                        <FocalBadge position={imgPos} />
+                      </div>
+                      <div className="flex gap-1.5">
+                        <input
+                          value={imgUrl}
+                          onChange={(e) => {
+                            const normalized = normalizeImageInput(e.target.value, 1600);
+                            const nextPositions = { ...(activeService.imagePositions ?? {}) };
+                            if (imgPos && normalized && normalized !== imgUrl) {
+                              nextPositions[normalized] = imgPos;
+                            }
+                            patchActiveService({
+                              images: activeService.images.map((u, i) => (i === idx ? normalized : u)),
+                              imagePositions: nextPositions,
+                            });
+                          }}
+                          className={inputCls}
+                        />
+                        <ImageUploadButton
+                          folder="services"
+                          variant="compact"
+                          label="Replace"
+                          onUploaded={([uploaded]) => {
+                            if (!uploaded) return;
+                            patchActiveService({
+                              images: activeService.images.map((u, i) => (i === idx ? uploaded.url : u)),
+                            });
+                            announceUpload(
+                              `Replaced image #${idx + 1} in ${activeService.title}. Click "Save & Publish" above to make live.`,
+                            );
+                          }}
+                          onError={reportUploadError}
+                        />
+                      </div>
+                      <FocalPositionControl
+                        compact
+                        label="Focal Position"
+                        value={imgPos}
+                        onChange={(pos) => setServiceDetailImagePosition(imgUrl, pos)}
                       />
-                      <ImageUploadButton
-                        folder="services"
-                        variant="compact"
-                        label="Replace"
-                        onUploaded={([uploaded]) => {
-                          if (!uploaded) return;
-                          patchActiveService({
-                            images: activeService.images.map((u, i) => (i === idx ? uploaded.url : u)),
-                          });
-                          announceUpload(
-                            `Replaced image #${idx + 1} in ${activeService.title}. Click "Save & Publish" above to make live.`,
-                          );
-                        }}
-                        onError={reportUploadError}
-                      />
-                    </div>
-                    <div className="mt-2 flex items-center justify-between gap-1">
-                      <div className="flex gap-1">
+                      <div className="mt-auto flex items-center justify-between gap-1 pt-1">
+                        <div className="flex gap-1">
+                          <button
+                            type="button"
+                            onClick={() => patchActiveService({ images: moveItem(activeService.images, idx, -1) })}
+                            disabled={idx === 0}
+                            className="cursor-pointer border border-white/15 p-1 text-white/60 hover:border-brand hover:text-brand disabled:opacity-30"
+                          >
+                            <ArrowUp className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => patchActiveService({ images: moveItem(activeService.images, idx, 1) })}
+                            disabled={idx === activeService.images.length - 1}
+                            className="cursor-pointer border border-white/15 p-1 text-white/60 hover:border-brand hover:text-brand disabled:opacity-30"
+                          >
+                            <ArrowDown className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              patchActiveService({
+                                image: imgUrl,
+                                ...(imgPos ? { imagePosition: imgPos } : {}),
+                              })
+                            }
+                            className="cursor-pointer border border-white/15 px-2 py-1 text-[9px] uppercase tracking-[0.12em] text-white/65 hover:border-brand hover:text-brand"
+                          >
+                            Set Cover
+                          </button>
+                        </div>
                         <button
                           type="button"
-                          onClick={() => patchActiveService({ images: moveItem(activeService.images, idx, -1) })}
-                          disabled={idx === 0}
-                          className="cursor-pointer border border-white/15 p-1 text-white/60 hover:border-brand hover:text-brand disabled:opacity-30"
+                          onClick={() =>
+                            patchActiveService({ images: activeService.images.filter((_, i) => i !== idx) })
+                          }
+                          className="cursor-pointer border border-red-400/25 p-1 text-red-300 hover:bg-red-500/15"
+                          aria-label="Delete service image"
                         >
-                          <ArrowUp className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => patchActiveService({ images: moveItem(activeService.images, idx, 1) })}
-                          disabled={idx === activeService.images.length - 1}
-                          className="cursor-pointer border border-white/15 p-1 text-white/60 hover:border-brand hover:text-brand disabled:opacity-30"
-                        >
-                          <ArrowDown className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => patchActiveService({ image: imgUrl })}
-                          className="cursor-pointer border border-white/15 px-2 py-1 text-[9px] uppercase tracking-[0.12em] text-white/65 hover:border-brand hover:text-brand"
-                        >
-                          Set Cover
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          patchActiveService({ images: activeService.images.filter((_, i) => i !== idx) })
-                        }
-                        className="cursor-pointer border border-red-400/25 p-1 text-red-300 hover:bg-red-500/15"
-                        aria-label="Delete service image"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -968,15 +1073,27 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {content.clientLogos.map((logo, idx) => (
               <div key={`${logo.id}-${idx}`} className="border border-white/10 bg-white/[0.025] p-4">
-                <div className="flex h-20 items-center justify-center rounded-lg bg-white/95 px-4 py-2">
+                <div
+                  onClick={(e) => {
+                    const pos = computeFocalPositionFromClick(e);
+                    if (!pos) return;
+                    updateClients(
+                      content.clientLogos.map((row, i) => (i === idx ? { ...row, position: pos } : row)),
+                    );
+                  }}
+                  title="Click anywhere on the logo box to set its focal point"
+                  className="group relative flex h-24 cursor-crosshair items-center justify-center overflow-hidden rounded-lg bg-white/95 px-4 py-2"
+                >
                   <img
                     src={logo.src}
                     alt={logo.alt}
                     loading="lazy"
                     referrerPolicy="no-referrer"
                     onError={handleDriveImageError}
-                    className="max-h-12 max-w-full object-contain"
+                    style={{ objectPosition: logo.position || 'center center' }}
+                    className="max-h-14 max-w-full object-contain"
                   />
+                  <FocalBadge position={logo.position} />
                 </div>
                 <div className="mt-3 grid gap-2.5">
                   <div className="grid gap-1.5">
@@ -1024,6 +1141,15 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
                       className={inputCls}
                     />
                   </label>
+                  <FocalPositionControl
+                    compact
+                    value={logo.position}
+                    onChange={(position) =>
+                      updateClients(
+                        content.clientLogos.map((row, i) => (i === idx ? { ...row, position } : row)),
+                      )
+                    }
+                  />
                   <div className="flex items-center justify-between border-t border-white/10 pt-2.5">
                     <div className="flex gap-1.5">
                       <button

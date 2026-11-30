@@ -83,6 +83,7 @@ function CustomContainerSection({ container }: { container: CustomContainer }) {
                     decoding="async"
                     referrerPolicy="no-referrer"
                     onError={handleDriveImageError}
+                    style={{ objectPosition: container.imagePosition || 'center center' }}
                     className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                   />
                 </div>
@@ -132,6 +133,7 @@ function CustomContainerSection({ container }: { container: CustomContainer }) {
                             decoding="async"
                             referrerPolicy="no-referrer"
                             onError={handleDriveImageError}
+                            style={{ objectPosition: card.imagePosition || 'center center' }}
                             className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
                           />
                           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
@@ -196,6 +198,7 @@ function CustomContainerSection({ container }: { container: CustomContainer }) {
                           decoding="async"
                           referrerPolicy="no-referrer"
                           onError={handleDriveImageError}
+                          style={{ objectPosition: card.imagePosition || 'center center' }}
                           className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
                         />
                       </div>

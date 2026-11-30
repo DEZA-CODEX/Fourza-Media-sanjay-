@@ -160,6 +160,7 @@ export default function ServiceDetailPage({ service, allServices = services }: S
             alt=""
             referrerPolicy="no-referrer"
             onError={handleDriveImageError}
+            style={{ objectPosition: service.imagePosition || 'center center' }}
             className="absolute inset-0 h-full w-full object-cover opacity-55 will-change-transform"
             fetchPriority="high"
           />
@@ -251,6 +252,7 @@ export default function ServiceDetailPage({ service, allServices = services }: S
                   decoding="async"
                   referrerPolicy="no-referrer"
                   onError={handleDriveImageError}
+                  style={{ objectPosition: service.imagePositions?.[image] || 'center center' }}
                   className={`h-full min-h-64 w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05] ${
                     index === 0 && service.images.length % 2 === 1 ? 'md:min-h-[540px]' : 'md:min-h-[260px]'
                   }`}

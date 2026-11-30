@@ -15,6 +15,7 @@ export type ClientLogoItem = {
   id: string;
   src: string;
   alt: string;
+  position?: string;
 };
 
 export type CustomContainerCard = {
@@ -23,6 +24,7 @@ export type CustomContainerCard = {
   tag: string;
   description: string;
   image: string;
+  imagePosition?: string;
   link?: string;
 };
 
@@ -46,6 +48,7 @@ export type CustomContainer = {
   layout: CustomContainerLayout;
   placement: CustomContainerPlacement;
   image: string;
+  imagePosition?: string;
   ctaLabel: string;
   ctaHref: string;
   cards: CustomContainerCard[];

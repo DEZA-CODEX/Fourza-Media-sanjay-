@@ -18,7 +18,7 @@ export function GalleryPreview({ items }: GalleryProps) {
   return <CameraBurstGallery items={items} />;
 }
 
-function ProgressiveTileImage({ src, alt }: { src: string; alt: string }) {
+function ProgressiveTileImage({ src, alt, position }: { src: string; alt: string; position?: string }) {
   const [loaded, setLoaded] = useState(false);
 
   return (
@@ -31,6 +31,7 @@ function ProgressiveTileImage({ src, alt }: { src: string; alt: string }) {
       draggable={false}
       onLoad={() => setLoaded(true)}
       onError={handleDriveImageError}
+      style={{ objectPosition: position || 'center center' }}
       className={`block h-auto w-full select-none transition-all duration-700 ease-out group-hover:scale-[1.05] ${
         loaded ? 'img-loaded' : 'img-loading'
       }`}
@@ -185,7 +186,7 @@ export default function Gallery({ items, customContainers = [] }: GalleryProps) 
                 className="gallery-tile group mb-4 block w-full cursor-pointer break-inside-avoid overflow-hidden border border-white/10 bg-white/[0.02] text-left transition-all duration-300 hover:-translate-y-1 hover:border-brand/60 hover:shadow-[0_18px_40px_rgba(0,0,0,0.7),0_0_24px_rgba(255,138,0,0.14)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
               >
                 <div className="relative overflow-hidden">
-                  <ProgressiveTileImage src={item.thumbnail ?? item.src} alt={item.alt} />
+                  <ProgressiveTileImage src={item.thumbnail ?? item.src} alt={item.alt} position={item.position} />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-95" />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/12 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
                   <span className="absolute bottom-4 left-4 text-[9px] font-semibold uppercase tracking-[0.2em] text-white/90 transition-colors group-hover:text-brand">

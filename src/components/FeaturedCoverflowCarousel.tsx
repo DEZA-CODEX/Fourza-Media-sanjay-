@@ -386,6 +386,7 @@ export default function FeaturedCoverflowCarousel({ items }: FeaturedCoverflowCa
                 onError={handleDriveImageError}
                 loading={isCenter || isAdjacent ? 'eager' : 'lazy'}
                 decoding="async"
+                style={{ objectPosition: service.imagePosition || 'center center' }}
                 className="h-full w-full object-cover select-none transition-transform duration-700 ease-out group-hover:scale-105"
               />
 
