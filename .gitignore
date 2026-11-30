@@ -7,3 +7,4 @@ coverage/
 .env*
 !.env.example
 x.env
+server/data/

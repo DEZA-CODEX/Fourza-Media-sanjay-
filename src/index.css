@@ -1,17 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Space+Grotesk:wght@300..700&family=IBM+Plex+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 
-@font-face {
-  font-family: "Monglandemo";
-  src: url("../Moglan_DEMO.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 400 900;
-  font-display: swap;
-}
-
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Monglandemo", "Space Grotesk", sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Syne", "Plus Jakarta Sans", sans-serif;
   --font-mono: "IBM Plex Mono", monospace;
   --color-brand: #FF8A00;
   --color-slate: #2C3F42;
@@ -22,6 +13,20 @@
     scroll-behavior: smooth;
     scroll-padding-top: 90px;
     background: #000;
+  }
+
+  html.has-custom-cursor,
+  html.has-custom-cursor body,
+  html.has-custom-cursor a,
+  html.has-custom-cursor button,
+  html.has-custom-cursor [role="button"] {
+    cursor: none !important;
+  }
+
+  html.has-custom-cursor input,
+  html.has-custom-cursor textarea,
+  html.has-custom-cursor select {
+    cursor: text !important;
   }
 
   * {
@@ -36,7 +41,6 @@
 
   body {
     @apply bg-black text-white antialiased font-sans;
-    font-feature-settings: "ss01", "ss02", "cv01", "cv02", "cv03";
     margin: 0;
     min-height: 100vh;
     overflow-x: hidden;
@@ -87,10 +91,10 @@
 
   .section-title {
     font-family: var(--font-display);
-    font-size: clamp(2.6rem, 6vw, 5.6rem);
+    font-size: clamp(2.4rem, 5.5vw, 5.2rem);
     font-weight: 700;
-    letter-spacing: -0.045em;
-    line-height: 0.9;
+    letter-spacing: -0.03em;
+    line-height: 0.95;
     text-transform: uppercase;
   }
 
@@ -104,9 +108,76 @@
     to { clip-path: inset(0 0 0 0); }
   }
 
+  @keyframes cardRotate360 {
+    0% { transform: rotateY(0deg); }
+    100% { transform: rotateY(360deg); }
+  }
+
+  @keyframes fourzaFadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes carouselProgress2s {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  .animate-fade-in {
+    animation: fourzaFadeIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .client-marquee-track {
+    display: flex;
+    width: max-content;
+    will-change: transform;
+  }
+
+  .img-loading {
+    opacity: 0;
+    transition: opacity 380ms ease-out;
+  }
+
+  .img-loaded {
+    opacity: 1;
+    transition: opacity 380ms ease-out;
+  }
+
+  .gpu-layer {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+  }
+
   .group:hover .fourza-image-reveal {
     filter: brightness(1.04);
   }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #080808;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 138, 0, 0.55);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #FF8A00;
 }
 
 @layer utilities {
@@ -133,6 +204,13 @@
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .client-marquee-track {
+    animation: none !important;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
   }
 
   *,

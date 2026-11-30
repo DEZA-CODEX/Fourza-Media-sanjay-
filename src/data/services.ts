@@ -1,3 +1,12 @@
+import {
+  driveCelebrityEvents,
+  driveCollegeEvents,
+  driveCreativeModelShoots,
+  driveImageUrl,
+  driveSchoolEvents,
+  driveWeddings,
+} from './driveMedia';
+
 export type Service = {
   slug: string;
   title: string;
@@ -12,6 +21,12 @@ export type Service = {
 
 const imageRoot = '/gallery-preview';
 
+const collegeImages = driveCollegeEvents.map(({ id }) => driveImageUrl(id, 1600));
+const celebrityImages = driveCelebrityEvents.map(({ id }) => driveImageUrl(id, 1600));
+const weddingImages = driveWeddings.map(({ id }) => driveImageUrl(id, 1600));
+const schoolImages = driveSchoolEvents.map(({ id }) => driveImageUrl(id, 1600));
+const modelShootImages = driveCreativeModelShoots.map(({ id }) => driveImageUrl(id, 1600));
+
 export const services: Service[] = [
   {
     slug: 'college-events',
@@ -20,11 +35,8 @@ export const services: Service[] = [
     summary: 'The best memories, emotions and milestones of campus life, captured frame by frame.',
     description:
       'The photos and videos capture the best memories, emotions, and unforgettable moments of campus life. From culturals and events to friendships and celebrations, every frame tells a unique story. We proudly worked with Rathinam Group of Institutions from 2023 to 2026, successfully handling 400+ events through professional photography, videography, editing, and creative content production. We have also covered 25+ Government Events, delivering high-quality visual documentation with precision and professionalism. Beyond event coverage, our team has managed digital marketing, social media handling, branding, and promotional content, helping organizations strengthen their online presence. With creative storytelling, cinematic visuals, and professional editing, we transform every moment into a lasting memory.',
-    image: 'https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&w=1800&q=85',
-    images: [
-      'https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&w=1800&q=85',
-      'https://images.unsplash.com/photo-1506157786151-b8491531f063?auto=format&fit=crop&w=1800&q=85',
-    ],
+    image: collegeImages[0],
+    images: collegeImages,
     highlights: [
       { value: '400+', label: 'Events handled' },
       { value: '2023—26', label: 'Rathinam Group coverage' },
@@ -39,11 +51,8 @@ export const services: Service[] = [
     summary: 'Cinematic photography and films for Naga Rathinam College’s F-Series and College Day.',
     description:
       'At Fourza Media, we capture college events with creativity and cinematic excellence. We are proud to have provided photography and videography services for Naga Rathinam College (Deemed to be University) during F-Series 2024 and F-Series 2025. Our team also covered College Day celebrations, capturing memorable moments, stage performances, and student achievements. Through professional photography, cinematic videos, reels, and event highlights, we transform every campus event into lasting memories. With modern equipment and creative storytelling, Fourza Media delivers high-quality visual experiences that students and institutions cherish for years.',
-    image: 'https://images.unsplash.com/photo-1506157786151-b8491531f063?auto=format&fit=crop&w=1800&q=85',
-    images: [
-      'https://images.unsplash.com/photo-1506157786151-b8491531f063?auto=format&fit=crop&w=1800&q=85',
-      'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?auto=format&fit=crop&w=1800&q=85',
-    ],
+    image: celebrityImages[0],
+    images: celebrityImages,
     highlights: [
       { value: 'F-Series', label: '2024 & 2025' },
       { value: 'College Day', label: 'Photography & videography' },
@@ -57,8 +66,8 @@ export const services: Service[] = [
     summary: 'Wedding photography, candid moments and cinematic coverage made to last.',
     description:
       'At Fourza Media, we turn wedding moments into timeless visual stories filled with love, emotion, and elegance. From grand wedding celebrations to intimate events, we capture every detail with creativity and cinematic perfection. Our team specializes in wedding photography, videography, candid moments, and premium event coverage. With modern editing and high-quality production, we create memories that last forever. Every wedding is unique, and at Fourza Media, we make every frame unforgettable.',
-    image: `${imageRoot}/IMG_5790.jpg`,
-    images: [`${imageRoot}/IMG_5790.jpg`, `${imageRoot}/IMG_5791.jpg`],
+    image: weddingImages[0],
+    images: weddingImages,
     related: ['creative-model-shoots', 'photography', 'all-event-services'],
   },
   {
@@ -68,11 +77,8 @@ export const services: Service[] = [
     summary: 'Annual days, culturals, sports and the joyful moments that make school life.',
     description:
       'The photos and videos capture the best memories, emotions, and unforgettable moments of campus and school life. From culturals, annual day celebrations, and sports events to special programs, friendships, and achievements, every frame tells a unique story. We are proud to have provided professional photography and videography services for Sagar International School, Rathinam International Public School, and Sri Thiyagaraja Matriculation Higher Secondary School, capturing their memorable events with creativity and precision. Our team creates cinematic visuals, engaging highlight videos, and vibrant photographs that preserve every special moment. With high-quality editing and professional coverage, we turn ordinary school moments into timeless visual memories cherished forever.',
-    image: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1800&q=85',
-    images: [
-      'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1800&q=85',
-      'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1800&q=85',
-    ],
+    image: schoolImages[0],
+    images: schoolImages,
     highlights: [
       { value: '3 schools', label: 'Schools covered' },
       { value: 'Annual days', label: 'Culturals & sports' },
@@ -103,6 +109,7 @@ export const services: Service[] = [
     image: 'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1800&q=85',
     images: [
       'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=1800&q=85',
+      modelShootImages[0],
       `${imageRoot}/DSC01993-Edited.jpg`,
     ],
     related: ['brand-management', 'social-media-marketing', 'creative-model-shoots'],
@@ -128,12 +135,8 @@ export const services: Service[] = [
     summary: 'Fashion, lifestyle and promotional shoots shaped by creative direction and considered light.',
     description:
       'Fourza Media specializes in creative model shoots that blend fashion, style, and cinematic visual storytelling. We create high-quality photos and videos that highlight personality, confidence, and unique aesthetics with a professional touch. From fashion portfolios and lifestyle shoots to promotional and brand collaborations, our team delivers visually striking content. Using creative direction, modern lighting techniques, and premium editing, we produce impactful and stylish visuals. Our shoots are designed to enhance personal branding, social media presence, and professional portfolios. Fourza Media transforms every model shoot into a bold and memorable visual experience with creativity and perfection.',
-    image: `${imageRoot}/DSC01993-Edited.jpg`,
-    images: [
-      `${imageRoot}/DSC01993-Edited.jpg`,
-      `${imageRoot}/DSC01671-Edited.jpg`,
-      `${imageRoot}/DSC02057.jpg`,
-    ],
+    image: modelShootImages[0],
+    images: modelShootImages,
     related: ['advertisements', 'photography', 'wedding-events'],
   },
   {
@@ -171,11 +174,13 @@ export const services: Service[] = [
     summary: 'Professional event photography and visual storytelling, from meaningful moments to final edits.',
     description:
       'Fourza Media creates high-quality photographs that preserve the moments, people, and atmosphere that matter. Our photography work spans campus celebrations, school events, weddings, official programmes, and creative shoots. With careful coverage, cinematic visual storytelling, and professional editing, we turn each brief into a lasting visual record.',
-    image: `${imageRoot}/IMG_5791.jpg`,
+    image: modelShootImages[1],
     images: [
-      `${imageRoot}/IMG_5791.jpg`,
-      `${imageRoot}/IMG_5790.jpg`,
-      `${imageRoot}/DSC02057.jpg`,
+      modelShootImages[1],
+      weddingImages[1],
+      celebrityImages[1],
+      schoolImages[0],
+      collegeImages[0],
     ],
     related: ['wedding-events', 'college-events', 'creative-model-shoots'],
   },
@@ -186,10 +191,13 @@ export const services: Service[] = [
     summary: 'Photography, videography and creative production for events of every kind.',
     description:
       'Fourza Media provides event services for campus celebrations, school programmes, weddings, public ceremonies, and other special occasions. From photography and videography to editing, highlight films, and social-media-ready creative content, each event is documented with care and shaped into a memorable visual story. Our team brings professional coverage and cinematic production together to support the character and needs of every event.',
-    image: 'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=1800&q=85',
+    image: celebrityImages[2],
     images: [
-      'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=1800&q=85',
-      'https://images.unsplash.com/photo-1505236858219-8359eb29e329?auto=format&fit=crop&w=1800&q=85',
+      celebrityImages[2],
+      collegeImages[1],
+      weddingImages[2],
+      schoolImages[1],
+      celebrityImages[3],
     ],
     related: ['college-events', 'school-events', 'wedding-events'],
   },

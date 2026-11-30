@@ -1,59 +1,92 @@
-import { motion } from 'motion/react';
-import { ArrowUpRight } from 'lucide-react';
-import { services } from '../data/services';
+import { useEffect, useRef } from 'react';
+import { services as defaultServices, type Service } from '../data/services';
+import type { CustomContainer } from '../data/siteContent';
+import { gsap, prefersReducedMotion, ScrollTrigger } from '../lib/gsap';
+import CustomContainerRenderer from './CustomContainerRenderer';
+import FlipServiceCard from './FlipServiceCard';
 import SiteFooter from './SiteFooter';
 import SiteNavigation from './SiteNavigation';
 
-export default function PortfolioPage() {
+type PortfolioPageProps = {
+  services?: Service[];
+  customContainers?: CustomContainer[];
+};
+
+export default function PortfolioPage({
+  services = defaultServices,
+  customContainers = [],
+}: PortfolioPageProps) {
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (prefersReducedMotion() || !mainRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.from('[data-gsap="portfolio-header"]', {
+        y: 30,
+        opacity: 0,
+        duration: 0.8,
+        stagger: 0.1,
+        ease: 'power4.out',
+      });
+
+      const cards = gsap.utils.toArray<HTMLElement>('[data-gsap="portfolio-card"]');
+      if (cards.length > 0) {
+        gsap.set(cards, { opacity: 0, y: 36 });
+        ScrollTrigger.batch(cards, {
+          start: 'top 88%',
+          once: true,
+          onEnter: (batch) => {
+            gsap.to(batch, {
+              opacity: 1,
+              y: 0,
+              duration: 0.72,
+              stagger: 0.08,
+              ease: 'power3.out',
+              clearProps: 'transform',
+            });
+          },
+        });
+      }
+    }, mainRef);
+
+    return () => ctx.revert();
+  }, [services.length]);
+
   return (
     <>
       <SiteNavigation />
-      <main className="min-h-screen bg-black pb-24 pt-32">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+      <main ref={mainRef} className="relative min-h-screen overflow-hidden bg-black pb-24 pt-32">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[440px] bg-[radial-gradient(ellipse_560px_250px_at_50%_180px,rgba(255,138,0,0.12),transparent_72%)]"
+        />
+
+        <div className="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
           <header className="max-w-4xl">
-            <p className="section-kicker">The Fourza portfolio · 02</p>
-            <h1 className="section-title mt-5">Made to <span className="text-brand">move you.</span></h1>
-            <p className="mt-6 max-w-2xl text-sm leading-7 text-white/55 sm:text-base sm:leading-8">
+            <p data-gsap="portfolio-header" className="section-kicker">
+              The Fourza portfolio · 02
+            </p>
+            <h1 data-gsap="portfolio-header" className="section-title mt-5">
+              Made to <span className="text-brand">move you.</span>
+            </h1>
+            <p
+              data-gsap="portfolio-header"
+              className="mt-6 max-w-2xl text-sm leading-7 text-white/55 sm:text-base sm:leading-8"
+            >
               From campus celebrations and wedding stories to campaigns and digital experiences, explore the work we bring to life.
             </p>
           </header>
 
-          <div className="mt-14 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-14 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {services.map((service, index) => (
-              <motion.a
-                key={service.slug}
-                href={`/portfolio/${service.slug}`}
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-10% 0px' }}
-                transition={{ duration: 0.55, delay: (index % 3) * 0.07 }}
-                className="portfolio-card group relative flex min-h-[450px] flex-col justify-between overflow-hidden border border-white/12 bg-white/[0.025] p-6 transition-colors duration-500 hover:border-brand/50 sm:p-7"
-              >
-                <img
-                  src={service.image}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  className="fourza-image-reveal absolute inset-0 h-full w-full object-cover opacity-35 transition-all duration-700 group-hover:scale-[1.04] group-hover:opacity-60"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/65 to-black/10" />
-                <div className="relative flex items-center justify-between gap-4">
-                  <span className="text-[9px] uppercase tracking-[0.25em] text-white/65">{service.category}</span>
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 text-white transition-all group-hover:border-brand group-hover:bg-brand group-hover:text-black">
-                    <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                  </span>
-                </div>
-                <div className="relative mt-auto">
-                  <div className="mb-4 font-mono text-[10px] tracking-[0.2em] text-brand">{String(index + 1).padStart(2, '0')}</div>
-                  <h2 className="font-display text-3xl font-bold uppercase leading-[0.95] tracking-[-0.03em] sm:text-4xl">{service.title}</h2>
-                  <p className="mt-4 max-w-sm text-sm leading-6 text-white/65">{service.summary}</p>
-                  <div className="mt-7 border-t border-white/15 pt-4 text-[9px] uppercase tracking-[0.22em] text-white/50 transition-colors group-hover:text-brand">
-                    Explore the story
-                  </div>
-                </div>
-              </motion.a>
+              <div key={service.slug} className="contents">
+                <FlipServiceCard service={service} index={index} />
+              </div>
             ))}
           </div>
+        </div>
+        <div className="mt-16">
+          <CustomContainerRenderer containers={customContainers} placement="portfolio-bottom" />
         </div>
       </main>
       <SiteFooter />

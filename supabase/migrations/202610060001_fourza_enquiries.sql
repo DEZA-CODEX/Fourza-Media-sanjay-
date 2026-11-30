@@ -1,4 +1,4 @@
-create extension if not exists pgcrypto;
+create extension if not exists pgcrypto with schema extensions;
 
 create table if not exists public.enquiries (
   id uuid primary key default gen_random_uuid(),
@@ -58,4 +58,5 @@ grant all on public.fourza_settings to service_role;
 create index if not exists enquiries_created_at_idx on public.enquiries (created_at desc);
 create index if not exists enquiries_status_idx on public.enquiries (status);
 create index if not exists enquiries_email_status_idx on public.enquiries (email_status);
+create index if not exists admin_sessions_admin_id_idx on public.fourza_admin_sessions (admin_id);
 create index if not exists admin_sessions_expiry_idx on public.fourza_admin_sessions (expires_at);
