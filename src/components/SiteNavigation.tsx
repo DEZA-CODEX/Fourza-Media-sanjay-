@@ -56,28 +56,22 @@ export default function SiteNavigation() {
     }
   };
 
-  // rAF-throttled scroll listener inspired by OneFam's glass navbar transition
+  // Read scrollY in passive scroll event (before rAF GSAP DOM writes) to avoid forced synchronous reflow
   useEffect(() => {
-    let rafId: number | null = null;
     let lastScrolled = window.scrollY > 40;
     setScrolled(lastScrolled);
 
     const onScroll = () => {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(() => {
-        const nextScrolled = window.scrollY > 40;
-        if (nextScrolled !== lastScrolled) {
-          lastScrolled = nextScrolled;
-          setScrolled(nextScrolled);
-        }
-        rafId = null;
-      });
+      const nextScrolled = window.scrollY > 40;
+      if (nextScrolled !== lastScrolled) {
+        lastScrolled = nextScrolled;
+        setScrolled(nextScrolled);
+      }
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', onScroll);
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
   }, []);
 

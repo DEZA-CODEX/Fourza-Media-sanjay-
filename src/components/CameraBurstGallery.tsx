@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Aperture, ArrowUpRight, Camera, Sparkles } from 'lucide-react';
-import { handleDriveImageError } from '../data/driveMedia';
+import { handleDriveImageError, toOptimizedImageUrl } from '../data/driveMedia';
 import type { GalleryItem } from '../data/gallery';
 import { gsap, prefersReducedMotion, ScrollTrigger } from '../lib/gsap';
 import { navigate } from '../lib/router';
@@ -231,7 +231,7 @@ export default function CameraBurstGallery({ items, compactHeader = false }: Cam
       >
         <div className="relative aspect-[16/11] w-full overflow-hidden bg-zinc-900">
           <img
-            src={item.thumbnail ?? item.src}
+            src={toOptimizedImageUrl(item.thumbnail ?? item.src, 900)}
             alt={item.alt}
             width={640}
             height={440}

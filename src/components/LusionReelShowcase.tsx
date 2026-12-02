@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play, Sparkles, X } from 'lucide-react';
-import { handleDriveImageError } from '../data/driveMedia';
+import { handleDriveImageError, toOptimizedImageUrl } from '../data/driveMedia';
 import type { GalleryItem } from '../data/gallery';
 import { gsap, prefersReducedMotion } from '../lib/gsap';
 import { navigate } from '../lib/router';
@@ -73,7 +73,7 @@ const ReelMediaLayers = memo(function ReelMediaLayers({
       {prevFrame && (
         <img
           key={`prev-${prevFrame.src}`}
-          src={prevFrame.thumbnail ?? prevFrame.src}
+          src={toOptimizedImageUrl(prevFrame.thumbnail ?? prevFrame.src, 900)}
           alt=""
           aria-hidden="true"
           decoding="async"
@@ -88,7 +88,7 @@ const ReelMediaLayers = memo(function ReelMediaLayers({
       )}
       <img
         key={`active-${activeFrame.src}`}
-        src={activeFrame.thumbnail ?? activeFrame.src}
+        src={toOptimizedImageUrl(activeFrame.thumbnail ?? activeFrame.src, 900)}
         alt={activeFrame.alt}
         loading="eager"
         decoding="async"

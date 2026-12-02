@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { defaultSiteContent, mergeSiteContent, type SiteContent } from '../data/siteContent';
-import { supabase } from './supabaseClient';
+import { fetchPublicSiteContentRow, hasPublicSupabaseRest } from './supabasePublicRest';
 
 const STORAGE_CACHE_KEY = 'fourza_site_content_swr_v1';
 
@@ -33,32 +33,21 @@ let cachedJson = cachedContent ? JSON.stringify(cachedContent) : '';
 let inflightRequest: Promise<SiteContent> | null = null;
 
 export async function fetchSiteContent(force = false): Promise<SiteContent> {
-  if (!force && cachedContent && cachedJson) {
-    // Already fresh in memory this session unless explicitly invalidated
-  }
   if (!force && inflightRequest) return inflightRequest;
 
   inflightRequest = (async () => {
-    // 1. Prefer live Supabase RLS-readable public.fourza_site_content when configured
-    if (supabase) {
-      try {
-        const { data, error } = await supabase
-          .from('fourza_site_content')
-          .select('content')
-          .eq('id', 1)
-          .maybeSingle();
-        if (!error && data?.content && typeof data.content === 'object') {
-          const merged = mergeSiteContent(data.content as Partial<SiteContent>);
-          const nextJson = JSON.stringify(merged);
-          if (nextJson !== cachedJson) {
-            cachedContent = merged;
-            cachedJson = nextJson;
-            writeStoredContent(merged);
-          }
-          return cachedContent ?? merged;
+    // 1. Prefer lightweight public REST fetch (zero 207KB SDK cost on public pages!)
+    if (hasPublicSupabaseRest) {
+      const row = await fetchPublicSiteContentRow();
+      if (row) {
+        const merged = mergeSiteContent(row as Partial<SiteContent>);
+        const nextJson = JSON.stringify(merged);
+        if (nextJson !== cachedJson) {
+          cachedContent = merged;
+          cachedJson = nextJson;
+          writeStoredContent(merged);
         }
-      } catch {
-        // Fall through to Express /api/site-content or defaults
+        return cachedContent ?? merged;
       }
     }
 

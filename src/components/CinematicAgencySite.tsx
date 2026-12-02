@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type TouchEvent } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Instagram, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
-import { handleDriveImageError } from '../data/driveMedia';
+import { handleDriveImageError, toOptimizedImageUrl } from '../data/driveMedia';
 import { defaultSiteContent, type ClientLogoItem, type HeroSlideItem, type SiteContent } from '../data/siteContent';
 import type { Service } from '../data/services';
 import { defaultContact, fetchContactInfo } from '../data/contact';
 import { gsap, prefersReducedMotion } from '../lib/gsap';
-import { supabase } from '../lib/supabaseClient';
+import { hasPublicSupabaseRest, insertPublicEnquiry } from '../lib/supabasePublicRest';
 import CameraBurstGallery from './CameraBurstGallery';
 import CustomContainerRenderer from './CustomContainerRenderer';
 import FeaturedCoverflowCarousel from './FeaturedCoverflowCarousel';
@@ -103,7 +103,7 @@ function ClientsMarqueeSection({ logos }: { logos: ClientLogoItem[] }) {
               }`}
             >
               <img
-                src={logo.src}
+                src={toOptimizedImageUrl(logo.src, 240)}
                 alt={idx >= logos.length ? '' : logo.alt}
                 width={160}
                 height={56}
@@ -138,7 +138,13 @@ function toHeroDisplayUrl(src: string): string {
   return src;
 }
 
-function FullscreenHeroSlider({ slides }: { slides: HeroSlideItem[] }) {
+function FullscreenHeroSlider({
+  slides,
+  ready = true,
+}: {
+  slides: HeroSlideItem[];
+  ready?: boolean;
+}) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isVisible, setIsVisible] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
@@ -150,6 +156,7 @@ function FullscreenHeroSlider({ slides }: { slides: HeroSlideItem[] }) {
   const mouseStartX = useRef<number | null>(null);
   const total = slides.length;
   const safeIndex = total > 0 ? activeIndex % total : 0;
+  const prevIndex = prevIndexRef.current !== null && total > 0 ? prevIndexRef.current % total : null;
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -171,15 +178,15 @@ function FullscreenHeroSlider({ slides }: { slides: HeroSlideItem[] }) {
   }, [total]);
 
   useEffect(() => {
-    if (!isVisible || isPaused || total <= 1) return;
+    if (!ready || !isVisible || isPaused || total <= 1) return;
     if (prefersReducedMotion()) return;
     const timer = window.setInterval(goNext, 3000);
     return () => window.clearInterval(timer);
-  }, [goNext, isPaused, isVisible, total]);
+  }, [goNext, isPaused, isVisible, ready, total]);
 
-  // GSAP-driven 4K crossfade (fade-in / fade-out) + GPU-only Ken Burns motion
-  // Inactive slides use autoAlpha: 0 (visibility: hidden) so only 1-2 4K textures composite at a time.
+  // GSAP-driven crossfade + GPU-only Ken Burns motion (only mounts active, prev & next slide)
   useEffect(() => {
+    if (!ready) return;
     const reduced = prefersReducedMotion();
     const prevIdx = prevIndexRef.current;
 
@@ -223,7 +230,7 @@ function FullscreenHeroSlider({ slides }: { slides: HeroSlideItem[] }) {
     });
 
     prevIndexRef.current = safeIndex;
-  }, [safeIndex, total]);
+  }, [ready, safeIndex, total]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -281,60 +288,65 @@ function FullscreenHeroSlider({ slides }: { slides: HeroSlideItem[] }) {
       onMouseDown={handleMouseDown}
       onMouseUp={handleMouseUp}
     >
-      {/* Full-bleed crisp GSAP crossfade (fade-in / fade-out every 3 seconds) */}
+      {/* Full-bleed crisp GSAP crossfade — mounts only active, previous & next slide to keep GPU VRAM lean */}
       <div className="relative h-full w-full overflow-hidden bg-black">
-        {slides.map((slide, idx) => {
-          const isActive = idx === safeIndex;
-          const isNext = total > 0 && idx === (safeIndex + 1) % total;
-          const isPortrait = slide.orientation === 'portrait';
-          const highResSrc = toHeroDisplayUrl(slide.src);
+        {ready &&
+          slides.map((slide, idx) => {
+            const isActive = idx === safeIndex;
+            const isPrev = prevIndex !== null && idx === prevIndex;
+            const isNext = total > 0 && idx === (safeIndex + 1) % total;
+            const shouldMountMedia = isActive || isPrev || isNext;
+            const isPortrait = slide.orientation === 'portrait';
+            const highResSrc = toHeroDisplayUrl(slide.src);
 
-          return (
-            <div
-              key={`${slide.id}-${idx}`}
-              ref={(el) => {
-                slideRefs.current[idx] = el;
-              }}
-              aria-hidden={!isActive}
-              style={{
-                opacity: idx === 0 ? 1 : 0,
-                visibility: idx === 0 ? 'visible' : 'hidden',
-                zIndex: idx === 0 ? 2 : 0,
-              }}
-              className={`absolute inset-0 h-full w-full overflow-hidden bg-black gpu-layer ${
-                isActive ? '' : 'pointer-events-none'
-              }`}
-            >
-              {isPortrait && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 hidden bg-[radial-gradient(ellipse_at_center,rgba(255,138,0,0.09)_0%,rgba(16,16,16,0.96)_60%,#000_100%)] sm:block"
-                />
-              )}
-              <img
+            return (
+              <div
+                key={`${slide.id}-${idx}`}
                 ref={(el) => {
-                  imgRefs.current[idx] = el;
+                  slideRefs.current[idx] = el;
                 }}
-                src={highResSrc}
-                alt={slide.alt}
-                width={isPortrait ? 1560 : 1920}
-                height={isPortrait ? 1920 : 1279}
-                draggable={false}
-                referrerPolicy="no-referrer"
-                onError={handleDriveImageError}
-                fetchPriority={idx === 0 ? 'high' : 'auto'}
-                loading={isActive || isNext ? 'eager' : 'lazy'}
-                decoding="async"
-                style={{ objectPosition: slide.position }}
-                className={`relative z-[1] h-full w-full will-change-transform select-none ${
-                  isPortrait
-                    ? 'object-cover sm:mx-auto sm:object-contain'
-                    : 'object-cover'
+                aria-hidden={!isActive}
+                style={{
+                  opacity: idx === 0 ? 1 : 0,
+                  visibility: idx === 0 ? 'visible' : 'hidden',
+                  zIndex: idx === 0 ? 2 : 0,
+                }}
+                className={`absolute inset-0 h-full w-full overflow-hidden bg-black gpu-layer ${
+                  isActive ? '' : 'pointer-events-none'
                 }`}
-              />
-            </div>
-          );
-        })}
+              >
+                {isPortrait && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 hidden bg-[radial-gradient(ellipse_at_center,rgba(255,138,0,0.09)_0%,rgba(16,16,16,0.96)_60%,#000_100%)] sm:block"
+                  />
+                )}
+                {shouldMountMedia && (
+                  <img
+                    ref={(el) => {
+                      imgRefs.current[idx] = el;
+                    }}
+                    src={highResSrc}
+                    alt={slide.alt}
+                    width={isPortrait ? 1560 : 1920}
+                    height={isPortrait ? 1920 : 1279}
+                    draggable={false}
+                    referrerPolicy="no-referrer"
+                    onError={handleDriveImageError}
+                    fetchPriority={isActive ? 'high' : 'low'}
+                    loading={isActive || isNext ? 'eager' : 'lazy'}
+                    decoding="async"
+                    style={{ objectPosition: slide.position }}
+                    className={`relative z-[1] h-full w-full will-change-transform select-none ${
+                      isPortrait
+                        ? 'object-cover sm:mx-auto sm:object-contain'
+                        : 'object-cover'
+                    }`}
+                  />
+                )}
+              </div>
+            );
+          })}
       </div>
 
       {/* Subtle top & bottom edge scrim so transparent nav & controls stay razor sharp */}
@@ -343,21 +355,26 @@ function FullscreenHeroSlider({ slides }: { slides: HeroSlideItem[] }) {
         className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-black/45 via-transparent to-black/55"
       />
 
-      {/* Bottom controls: left slide indicator dots + right prev/next circular buttons */}
+      {/* Bottom controls: zero-CLS fixed-width slide indicator targets + prev/next circular buttons */}
       <div className="pointer-events-none absolute inset-x-0 bottom-6 z-20 mx-auto flex max-w-7xl items-center justify-between px-5 sm:bottom-8 sm:px-8 lg:px-10">
-        <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/15 bg-black/65 px-3.5 py-2">
+        <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-white/15 bg-black/65 px-2.5 py-1">
           {slides.map((slide, idx) => (
             <button
               key={`${slide.id}-${idx}`}
               type="button"
               onClick={() => setActiveIndex(idx)}
               aria-label={`Go to hero slide ${idx + 1}`}
-              className={`h-1.5 cursor-pointer rounded-full transition-all duration-500 ${
-                idx === safeIndex
-                  ? 'w-7 bg-brand'
-                  : 'w-1.5 bg-white/40 hover:bg-white/75'
-              }`}
-            />
+              aria-current={idx === safeIndex ? 'true' : undefined}
+              className="group flex h-6 w-6 cursor-pointer items-center justify-center"
+            >
+              <span
+                className={`block h-1.5 w-4 rounded-full transition-transform duration-300 ${
+                  idx === safeIndex
+                    ? 'scale-x-100 bg-brand'
+                    : 'scale-x-[0.38] bg-white/45 group-hover:scale-x-75 group-hover:bg-white/80'
+                }`}
+              />
+            </button>
           ))}
         </div>
 
@@ -468,21 +485,19 @@ function ContactSection({ services }: { services: Service[] }) {
         return;
       }
 
-      if (supabase) {
+      if (hasPublicSupabaseRest) {
         if (payload.name.length < 2) throw new Error('Please enter your full name.');
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(payload.email)) throw new Error('Please enter a valid email address.');
         if (payload.message.length < 10) throw new Error('Please add at least 10 characters about your project.');
 
-        const { error: dbError } = await supabase.from('enquiries').insert({
+        const { error: dbError } = await insertPublicEnquiry({
           full_name: payload.name.slice(0, 120),
           email: payload.email.slice(0, 254),
           mobile: payload.mobile.slice(0, 24),
           service: payload.service.slice(0, 120),
           message: payload.message.slice(0, 5000),
-          status: 'NEW',
-          email_status: 'PENDING',
         });
-        if (dbError) throw new Error(dbError.message);
+        if (dbError) throw new Error(dbError);
         formElement.reset();
         setNotice({
           type: 'success',
@@ -701,7 +716,13 @@ const HERO_STATS = [
   { value: 'F-Series', target: null, suffix: '', label: '2024 & 2025' },
 ];
 
-export default function CinematicAgencySite({ content = defaultSiteContent }: { content?: SiteContent }) {
+export default function CinematicAgencySite({
+  content = defaultSiteContent,
+  contentLoaded = true,
+}: {
+  content?: SiteContent;
+  contentLoaded?: boolean;
+}) {
   const pageRef = useRef<HTMLDivElement | null>(null);
   const aboutRef = useRef<HTMLElement | null>(null);
   const ctaRef = useRef<HTMLElement | null>(null);
@@ -770,7 +791,7 @@ export default function CinematicAgencySite({ content = defaultSiteContent }: { 
       <SiteNavigation />
       <main id="home">
         {/* Full-bleed edge-to-edge Hero Slider */}
-        <FullscreenHeroSlider slides={content.heroSlides} />
+        <FullscreenHeroSlider slides={content.heroSlides} ready={contentLoaded} />
 
         {/* lenis.dev-style Zoom-Through "ENTER FOURZA" Portal -> Editorial Manifesto & Stats */}
         <HeroZoomPortalTransition stats={HERO_STATS} />

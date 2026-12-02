@@ -31,10 +31,25 @@ export function normalizeImageInput(input: string, width = 1600): string {
   return trimmed;
 }
 
+export function toOptimizedImageUrl(src: string, maxWidth = 900): string {
+  if (!src) return src;
+  if (src.startsWith('https://lh3.googleusercontent.com/d/')) {
+    const base = src.replace(/=w\d+(?:-[a-z0-9-]+)?$/i, '');
+    return `${base}=w${maxWidth}-rw`;
+  }
+  if (src.includes('drive.google.com/thumbnail?')) {
+    return src.includes('sz=w') ? src.replace(/sz=w\d+/, `sz=w${maxWidth}`) : `${src}&sz=w${maxWidth}`;
+  }
+  if (src.includes('images.unsplash.com/')) {
+    return src.replace(/([?&])w=\d+/, `$1w=${maxWidth}`).replace(/([?&])q=\d+/, '$1q=80');
+  }
+  return src;
+}
+
 export function handleDriveImageError(event: SyntheticEvent<HTMLImageElement>): void {
   const img = event.currentTarget;
   if (img.dataset.driveFallbackApplied === 'true') return;
-  const match = img.src.match(/^https:\/\/lh3\.googleusercontent\.com\/d\/([^=?]+)(?:=w(\d+))?/);
+  const match = img.src.match(/^https:\/\/lh3\.googleusercontent\.com\/d\/([^=?]+)(?:=w(\d+)(?:-[a-z0-9-]+)?)?/i);
   if (!match) return;
   const [, fileId, width = '1600'] = match;
   img.dataset.driveFallbackApplied = 'true';

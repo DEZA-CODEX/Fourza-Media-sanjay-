@@ -1,6 +1,6 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
-import { handleDriveImageError } from '../data/driveMedia';
+import { handleDriveImageError, toOptimizedImageUrl } from '../data/driveMedia';
 import type { Service } from '../data/services';
 import { gsap, prefersReducedMotion, ScrollTrigger } from '../lib/gsap';
 import { navigate } from '../lib/router';
@@ -183,7 +183,7 @@ export default function FeaturedCoverflowCarousel({ items }: FeaturedCoverflowCa
         {/* Crisp 16:10 editorial media container (lenis.dev aesthetic) */}
         <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[6px] border border-white/12 bg-zinc-950 transition-colors duration-300 group-hover:border-brand/75">
           <img
-            src={service.image}
+            src={toOptimizedImageUrl(service.image, 900)}
             alt={service.title}
             width={540}
             height={338}

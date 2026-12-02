@@ -101,6 +101,80 @@ function detectOrientation(file: File): Promise<'landscape' | 'portrait'> {
   });
 }
 
+const FOLDER_MAX_EDGE: Record<MediaFolder, number> = {
+  hero: 1920,
+  gallery: 1440,
+  services: 1440,
+  containers: 1440,
+  founders: 1400,
+  clients: 480,
+};
+
+/**
+ * Automatically resizes and compresses oversized uploads in the browser before sending
+ * to Supabase Storage so 5-20MB camera originals become fast ~180-300KB WebP/PNG assets.
+ */
+async function prepareOptimizedUpload(
+  file: File,
+  mime: AllowedImageMime,
+  folder: MediaFolder,
+): Promise<{ blob: Blob; mime: AllowedImageMime; orientation: 'landscape' | 'portrait' }> {
+  const orientation = await detectOrientation(file);
+  if (typeof window === 'undefined' || typeof document === 'undefined' || mime === 'image/gif') {
+    return { blob: file, mime, orientation };
+  }
+
+  const maxEdge = FOLDER_MAX_EDGE[folder] ?? 1600;
+  const preserveTransparency = folder === 'founders' && mime === 'image/png';
+  const targetMime: AllowedImageMime = preserveTransparency ? 'image/png' : 'image/webp';
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Image decode failed'));
+      el.src = objectUrl;
+    });
+
+    const w = img.naturalWidth || 1;
+    const h = img.naturalHeight || 1;
+    const longest = Math.max(w, h);
+
+    // Keep already-compact optimized files untouched
+    if (longest <= maxEdge && file.size <= 320 * 1024 && mime === targetMime) {
+      return { blob: file, mime, orientation };
+    }
+
+    const scale = longest > maxEdge ? maxEdge / longest : 1;
+    const nw = Math.max(1, Math.round(w * scale));
+    const nh = Math.max(1, Math.round(h * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = nw;
+    canvas.height = nh;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return { blob: file, mime, orientation };
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, nw, nh);
+
+    const compressed = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, targetMime, targetMime === 'image/webp' ? 0.84 : undefined),
+    );
+
+    if (compressed && compressed.size > 0 && (compressed.size < file.size || longest > maxEdge)) {
+      return { blob: compressed, mime: targetMime, orientation };
+    }
+    return { blob: file, mime, orientation };
+  } catch {
+    return { blob: file, mime, orientation };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export async function uploadAdminImage(file: File, folder: MediaFolder): Promise<UploadedMediaFile> {
   if (!supabase) {
     throw new Error('Supabase Storage is not configured. Check VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.');
@@ -123,17 +197,15 @@ export async function uploadAdminImage(file: File, folder: MediaFolder): Promise
     throw new Error('Your admin session expired. Please sign in again before uploading images.');
   }
 
-  const ext = MIME_TO_EXT[mime];
+  const prepared = await prepareOptimizedUpload(file, mime, folder);
+  const ext = MIME_TO_EXT[prepared.mime];
   const filePath = `${folder}/${Date.now()}-${randomToken()}-${buildSafeSlug(file.name)}.${ext}`;
 
-  const [orientation, uploadResult] = await Promise.all([
-    detectOrientation(file),
-    supabase.storage.from(STORAGE_BUCKET).upload(filePath, file, {
-      cacheControl: '31536000',
-      upsert: false,
-      contentType: mime,
-    }),
-  ]);
+  const uploadResult = await supabase.storage.from(STORAGE_BUCKET).upload(filePath, prepared.blob, {
+    cacheControl: '31536000',
+    upsert: false,
+    contentType: prepared.mime,
+  });
 
   if (uploadResult.error) {
     const msg = uploadResult.error.message || 'Upload failed.';
@@ -151,7 +223,7 @@ export async function uploadAdminImage(file: File, folder: MediaFolder): Promise
     url: publicUrl,
     alt: buildReadableAlt(file.name),
     path: filePath,
-    orientation,
+    orientation: prepared.orientation,
   };
 }
 

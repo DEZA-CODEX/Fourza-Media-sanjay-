@@ -175,7 +175,7 @@ export default function SiteFooter() {
         </div>
 
         {/* Bottom Copyright Bar */}
-        <div className="flex flex-col items-center justify-between gap-4 pt-6 text-center text-[10px] uppercase tracking-[0.18em] text-white/35 sm:flex-row sm:text-left">
+        <div className="flex flex-col items-center justify-between gap-4 pt-6 text-center text-[10px] uppercase tracking-[0.18em] text-white/60 sm:flex-row sm:text-left">
           <span>© {new Date().getFullYear()} Fourza Media Private Limited. All rights reserved.</span>
           <div className="flex items-center gap-4">
             <span>Coimbatore, Tamil Nadu</span>

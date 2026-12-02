@@ -18,6 +18,7 @@ import {
 import { useSiteContent } from './lib/useSiteContent';
 
 const AdminDashboard = lazy(loadAdminDashboard);
+const AuthShell = lazy(() => import('./lib/AuthShell'));
 const FounderDetailPage = lazy(loadFounderDetailPage);
 const FoundersPage = lazy(loadFoundersPage);
 const Gallery = lazy(loadGalleryPage);
@@ -50,7 +51,7 @@ function RouteFallback() {
 }
 
 export default function App() {
-  const { content } = useSiteContent();
+  const { content, loaded } = useSiteContent();
   const pathname = usePathname();
   const slug = pathname.startsWith('/portfolio/') ? pathname.slice('/portfolio/'.length) : '';
   const founderSlug = pathname.startsWith('/founders/') ? pathname.slice('/founders/'.length) : '';
@@ -117,14 +118,20 @@ export default function App() {
 
   let page;
   if (pathname === '/') {
-    page = <CinematicAgencySite content={content} />;
+    page = <CinematicAgencySite content={content} contentLoaded={loaded} />;
   } else if (pathname === '/login') {
-    page = <LoginPage />;
+    page = (
+      <AuthShell>
+        <LoginPage />
+      </AuthShell>
+    );
   } else if (pathname === '/admin') {
     page = (
-      <ProtectedRoute requireAdmin>
-        <AdminDashboard />
-      </ProtectedRoute>
+      <AuthShell>
+        <ProtectedRoute requireAdmin>
+          <AdminDashboard />
+        </ProtectedRoute>
+      </AuthShell>
     );
   } else if (pathname === '/portfolio') {
     page = <PortfolioPage services={content.services} customContainers={content.customContainers} />;
