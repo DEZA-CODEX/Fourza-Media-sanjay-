@@ -10,7 +10,6 @@ gsap.config({
 gsap.defaults({
   ease: 'power3.out',
   duration: 0.8,
-  force3D: true,
 });
 
 ScrollTrigger.config({

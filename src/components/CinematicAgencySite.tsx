@@ -1,21 +1,36 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type TouchEvent } from 'react';
-import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Instagram, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Instagram, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { handleDriveImageError } from '../data/driveMedia';
 import { defaultSiteContent, type ClientLogoItem, type HeroSlideItem, type SiteContent } from '../data/siteContent';
 import type { Service } from '../data/services';
 import { defaultContact, fetchContactInfo } from '../data/contact';
-import { gsap, prefersReducedMotion, ScrollTrigger } from '../lib/gsap';
+import { gsap, prefersReducedMotion } from '../lib/gsap';
 import { supabase } from '../lib/supabaseClient';
 import CameraBurstGallery from './CameraBurstGallery';
 import CustomContainerRenderer from './CustomContainerRenderer';
 import FeaturedCoverflowCarousel from './FeaturedCoverflowCarousel';
+import HeroZoomPortalTransition from './HeroZoomPortalTransition';
+import LusionReelShowcase from './LusionReelShowcase';
 import SiteFooter from './SiteFooter';
 import SiteNavigation from './SiteNavigation';
 
 function ClientsMarqueeSection({ logos }: { logos: ClientLogoItem[] }) {
   const sectionRef = useRef<HTMLElement | null>(null);
-  const trackRef = useRef<HTMLDivElement | null>(null);
-  const marqueeTweenRef = useRef<gsap.core.Tween | null>(null);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: '80px 0px', threshold: 0.01 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (logos.length === 0 || prefersReducedMotion()) return;
@@ -37,44 +52,22 @@ function ClientsMarqueeSection({ logos }: { logos: ClientLogoItem[] }) {
           },
         },
       );
-
-      if (trackRef.current) {
-        const marquee = gsap.to(trackRef.current, {
-          xPercent: -50,
-          duration: Math.max(24, logos.length * 2.4),
-          ease: 'none',
-          repeat: -1,
-          paused: true,
-        });
-        marqueeTweenRef.current = marquee;
-
-        ScrollTrigger.create({
-          trigger: sectionRef.current,
-          start: 'top bottom',
-          end: 'bottom top',
-          onEnter: () => marquee.play(),
-          onLeave: () => marquee.pause(),
-          onEnterBack: () => marquee.play(),
-          onLeaveBack: () => marquee.pause(),
-        });
-      }
     }, sectionRef);
 
-    return () => {
-      marqueeTweenRef.current = null;
-      ctx.revert();
-    };
+    return () => ctx.revert();
   }, [logos.length]);
 
   const repeatedLogos = useMemo(() => [...logos, ...logos], [logos]);
+  const durationSec = Math.max(24, logos.length * 2.4);
   if (logos.length === 0) return null;
 
   return (
     <section
       id="clients"
       ref={sectionRef}
+      style={{ contain: 'layout style' }}
       aria-label="Our clients and institutional partners"
-      className="relative overflow-hidden border-b border-white/10 py-16 sm:py-20"
+      className="relative overflow-hidden py-16 sm:py-20"
     >
       <div className="mx-auto mb-10 flex max-w-7xl flex-col gap-4 px-5 sm:flex-row sm:items-end sm:justify-between sm:px-8 lg:px-10">
         <div data-gsap="clients-header">
@@ -88,15 +81,7 @@ function ClientsMarqueeSection({ logos }: { logos: ClientLogoItem[] }) {
         </p>
       </div>
 
-      <div
-        className="relative overflow-hidden"
-        onMouseEnter={() => {
-          if (marqueeTweenRef.current) gsap.to(marqueeTweenRef.current, { timeScale: 0, duration: 0.5, ease: 'power2.out' });
-        }}
-        onMouseLeave={() => {
-          if (marqueeTweenRef.current) gsap.to(marqueeTweenRef.current, { timeScale: 1, duration: 0.5, ease: 'power2.out' });
-        }}
-      >
+      <div className="client-marquee-wrap relative overflow-hidden">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-black to-transparent sm:w-28"
@@ -105,18 +90,23 @@ function ClientsMarqueeSection({ logos }: { logos: ClientLogoItem[] }) {
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-black to-transparent sm:w-28"
         />
-        <div ref={trackRef} className="client-marquee-track gap-4 px-4 sm:gap-5">
+        <div
+          style={{ ['--marquee-duration' as string]: `${durationSec}s` }}
+          className={`client-marquee-track gap-4 px-4 sm:gap-5 ${inView ? '' : 'is-paused'}`}
+        >
           {repeatedLogos.map((logo, idx) => (
             <div
               key={`${logo.id}-${idx}`}
               aria-hidden={idx >= logos.length}
-              className={`flex h-20 w-40 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/95 px-5 py-3 shadow-[0_10px_28px_rgba(0,0,0,0.45)] transition-all duration-300 hover:scale-[1.03] hover:border-brand sm:h-24 sm:w-48 ${
+              className={`flex h-20 w-40 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/95 px-5 py-3 transition-colors duration-300 hover:border-brand sm:h-24 sm:w-48 ${
                 idx >= logos.length ? 'motion-reduce:hidden' : ''
               }`}
             >
               <img
                 src={logo.src}
                 alt={idx >= logos.length ? '' : logo.alt}
+                width={160}
+                height={56}
                 loading="lazy"
                 decoding="async"
                 referrerPolicy="no-referrer"
@@ -133,16 +123,17 @@ function ClientsMarqueeSection({ logos }: { logos: ClientLogoItem[] }) {
   );
 }
 
-function toHero4kUrl(src: string): string {
+function toHeroDisplayUrl(src: string): string {
   if (!src) return src;
+  const maxWidth = typeof window !== 'undefined' && window.innerWidth < 768 ? 1280 : 1920;
   if (src.startsWith('https://lh3.googleusercontent.com/d/')) {
-    return src.includes('=w') ? src.replace(/=w\d+$/, '=w3840') : `${src}=w3840`;
+    return src.includes('=w') ? src.replace(/=w\d+$/, `=w${maxWidth}`) : `${src}=w${maxWidth}`;
   }
   if (src.includes('drive.google.com/thumbnail?')) {
-    return src.includes('sz=w') ? src.replace(/sz=w\d+/, 'sz=w3840') : `${src}&sz=w3840`;
+    return src.includes('sz=w') ? src.replace(/sz=w\d+/, `sz=w${maxWidth}`) : `${src}&sz=w${maxWidth}`;
   }
   if (src.includes('images.unsplash.com/')) {
-    return src.replace(/([?&])w=\d+/, '$1w=3840').replace(/([?&])q=\d+/, '$1q=92');
+    return src.replace(/([?&])w=\d+/, `$1w=${maxWidth}`).replace(/([?&])q=\d+/, '$1q=84');
   }
   return src;
 }
@@ -277,6 +268,7 @@ function FullscreenHeroSlider({ slides }: { slides: HeroSlideItem[] }) {
     <section
       ref={sectionRef}
       data-cursor="drag"
+      style={{ contain: 'layout paint' }}
       aria-label="Fourza Media Fullscreen Photography Showcase"
       className="relative h-[74vh] w-full cursor-grab overflow-hidden bg-black select-none active:cursor-grabbing sm:h-[85vh] md:h-[92vh] lg:h-screen"
       onMouseEnter={() => setIsPaused(true)}
@@ -289,13 +281,13 @@ function FullscreenHeroSlider({ slides }: { slides: HeroSlideItem[] }) {
       onMouseDown={handleMouseDown}
       onMouseUp={handleMouseUp}
     >
-      {/* Full-bleed 4K GSAP crossfade (fade-in / fade-out every 3 seconds) */}
+      {/* Full-bleed crisp GSAP crossfade (fade-in / fade-out every 3 seconds) */}
       <div className="relative h-full w-full overflow-hidden bg-black">
         {slides.map((slide, idx) => {
           const isActive = idx === safeIndex;
           const isNext = total > 0 && idx === (safeIndex + 1) % total;
           const isPortrait = slide.orientation === 'portrait';
-          const highResSrc = toHero4kUrl(slide.src);
+          const highResSrc = toHeroDisplayUrl(slide.src);
 
           return (
             <div
@@ -325,6 +317,8 @@ function FullscreenHeroSlider({ slides }: { slides: HeroSlideItem[] }) {
                 }}
                 src={highResSrc}
                 alt={slide.alt}
+                width={isPortrait ? 1560 : 1920}
+                height={isPortrait ? 1920 : 1279}
                 draggable={false}
                 referrerPolicy="no-referrer"
                 onError={handleDriveImageError}
@@ -349,9 +343,9 @@ function FullscreenHeroSlider({ slides }: { slides: HeroSlideItem[] }) {
         className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-black/45 via-transparent to-black/55"
       />
 
-      {/* Bottom controls: left slide indicator dots + right prev/next circular glass buttons */}
+      {/* Bottom controls: left slide indicator dots + right prev/next circular buttons */}
       <div className="pointer-events-none absolute inset-x-0 bottom-6 z-20 mx-auto flex max-w-7xl items-center justify-between px-5 sm:bottom-8 sm:px-8 lg:px-10">
-        <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/15 bg-black/35 px-3.5 py-2 backdrop-blur-md">
+        <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/15 bg-black/65 px-3.5 py-2">
           {slides.map((slide, idx) => (
             <button
               key={`${slide.id}-${idx}`}
@@ -360,7 +354,7 @@ function FullscreenHeroSlider({ slides }: { slides: HeroSlideItem[] }) {
               aria-label={`Go to hero slide ${idx + 1}`}
               className={`h-1.5 cursor-pointer rounded-full transition-all duration-500 ${
                 idx === safeIndex
-                  ? 'w-7 bg-brand shadow-[0_0_10px_rgba(255,138,0,0.85)]'
+                  ? 'w-7 bg-brand'
                   : 'w-1.5 bg-white/40 hover:bg-white/75'
               }`}
             />
@@ -372,7 +366,7 @@ function FullscreenHeroSlider({ slides }: { slides: HeroSlideItem[] }) {
             type="button"
             onClick={goPrev}
             aria-label="Previous photo"
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/40 text-white backdrop-blur-md shadow-md transition-all duration-300 hover:scale-105 hover:border-brand hover:bg-brand hover:text-black active:scale-95"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/65 text-white transition-colors duration-300 hover:border-brand hover:bg-brand hover:text-black active:scale-95"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -380,78 +374,13 @@ function FullscreenHeroSlider({ slides }: { slides: HeroSlideItem[] }) {
             type="button"
             onClick={goNext}
             aria-label="Next photo"
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/40 text-white backdrop-blur-md shadow-md transition-all duration-300 hover:scale-105 hover:border-brand hover:bg-brand hover:text-black active:scale-95"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/65 text-white transition-colors duration-300 hover:border-brand hover:bg-brand hover:text-black active:scale-95"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
       </div>
     </section>
-  );
-}
-
-function Particles() {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const particles = useMemo(
-    () =>
-      Array.from({ length: 8 }, (_, index) => ({
-        left: `${(index * 31 + 9) % 94}%`,
-        top: `${(index * 37 + 12) % 90}%`,
-        delay: index * 0.16,
-      })),
-    [],
-  );
-
-  useEffect(() => {
-    if (prefersReducedMotion() || !containerRef.current) return;
-    const ctx = gsap.context(() => {
-      const dots = containerRef.current?.querySelectorAll('[data-gsap="spark"]') ?? [];
-      const tweens: gsap.core.Tween[] = [];
-      dots.forEach((dot, idx) => {
-        tweens.push(
-          gsap.fromTo(
-            dot,
-            { y: 0, opacity: 0.18 },
-            {
-              y: -14,
-              opacity: 0.7,
-              duration: 2.8 + idx * 0.2,
-              delay: idx * 0.16,
-              repeat: -1,
-              yoyo: true,
-              ease: 'sine.inOut',
-              paused: true,
-            },
-          ),
-        );
-      });
-
-      ScrollTrigger.create({
-        trigger: containerRef.current,
-        start: 'top bottom',
-        end: 'bottom top',
-        onEnter: () => tweens.forEach((t) => t.play()),
-        onLeave: () => tweens.forEach((t) => t.pause()),
-        onEnterBack: () => tweens.forEach((t) => t.play()),
-        onLeaveBack: () => tweens.forEach((t) => t.pause()),
-      });
-    }, containerRef);
-    return () => ctx.revert();
-  }, []);
-
-  return (
-    <div ref={containerRef} className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-      <div className="absolute inset-0 noise-layer opacity-25" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_25%,rgba(255,138,0,0.15),transparent_28%),radial-gradient(circle_at_84%_20%,rgba(44,63,66,0.2),transparent_26%)]" />
-      {particles.map((particle, index) => (
-        <span
-          key={index}
-          data-gsap="spark"
-          className="absolute h-1 w-1 rounded-full bg-brand/70"
-          style={{ left: particle.left, top: particle.top }}
-        />
-      ))}
-    </div>
   );
 }
 
@@ -596,9 +525,9 @@ function ContactSection({ services }: { services: Service[] }) {
     <section
       id="contact"
       ref={sectionRef}
-      className="relative overflow-hidden border-t border-white/10 py-20 sm:py-24 lg:py-32"
+      className="relative overflow-hidden py-20 sm:py-24 lg:py-32"
     >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_16%_20%,rgba(255,138,0,0.12),transparent_22%),radial-gradient(circle_at_82%_45%,rgba(44,63,66,0.2),transparent_28%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_22%_50%,rgba(255,138,0,0.09),transparent_40%),radial-gradient(circle_at_78%_52%,rgba(44,63,66,0.14),transparent_42%)]" />
       <div className="relative mx-auto grid max-w-7xl gap-12 px-5 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:px-10">
         <div>
           <div data-gsap="contact-left">
@@ -774,7 +703,6 @@ const HERO_STATS = [
 
 export default function CinematicAgencySite({ content = defaultSiteContent }: { content?: SiteContent }) {
   const pageRef = useRef<HTMLDivElement | null>(null);
-  const introRef = useRef<HTMLElement | null>(null);
   const aboutRef = useRef<HTMLElement | null>(null);
   const ctaRef = useRef<HTMLElement | null>(null);
 
@@ -791,67 +719,6 @@ export default function CinematicAgencySite({ content = defaultSiteContent }: { 
   useEffect(() => {
     if (prefersReducedMotion() || !pageRef.current) return;
     const ctx = gsap.context(() => {
-      // Hero editorial intro band + stat counters
-      if (introRef.current) {
-        gsap.fromTo(
-          '[data-gsap="hero-copy"]',
-          { y: 36, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.85,
-            stagger: 0.1,
-            ease: 'power4.out',
-            clearProps: 'transform,opacity',
-            scrollTrigger: {
-              trigger: introRef.current,
-              start: 'top 84%',
-              once: true,
-            },
-          },
-        );
-
-        gsap.fromTo(
-          '[data-gsap="hero-stat"]',
-          { y: 26, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.7,
-            stagger: 0.09,
-            ease: 'power3.out',
-            clearProps: 'transform,opacity',
-            scrollTrigger: {
-              trigger: introRef.current,
-              start: 'top 82%',
-              once: true,
-            },
-          },
-        );
-
-        // Animate numeric KPI values (400+, 25+)
-        introRef.current.querySelectorAll<HTMLElement>('[data-gsap-count]').forEach((el) => {
-          const target = Number(el.dataset.gsapCount);
-          const suffix = el.dataset.gsapSuffix ?? '';
-          if (!Number.isFinite(target)) return;
-          const counter = { val: 0 };
-          gsap.to(counter, {
-            val: target,
-            duration: 1.5,
-            ease: 'power2.out',
-            snap: { val: 1 },
-            scrollTrigger: {
-              trigger: introRef.current,
-              start: 'top 82%',
-              once: true,
-            },
-            onUpdate: () => {
-              el.textContent = `${Math.round(counter.val)}${suffix}`;
-            },
-          });
-        });
-      }
-
       // About section staggered reveal
       if (aboutRef.current) {
         gsap.fromTo(
@@ -899,75 +766,18 @@ export default function CinematicAgencySite({ content = defaultSiteContent }: { 
   }, []);
 
   return (
-    <div ref={pageRef} className="relative overflow-hidden bg-black text-white">
+    <div ref={pageRef} className="relative overflow-x-clip bg-black text-white">
       <SiteNavigation />
       <main id="home">
-        {/* Full-bleed edge-to-edge 4K GSAP Crossfade Hero */}
+        {/* Full-bleed edge-to-edge Hero Slider */}
         <FullscreenHeroSlider slides={content.heroSlides} />
 
-        {/* Fourza Editorial Headline & Key Stats Intro Band */}
-        <header ref={introRef} className="relative overflow-hidden border-t border-white/10 py-16 sm:py-20 lg:py-24">
-          <Particles />
-          <div className="relative mx-auto grid max-w-7xl items-end gap-10 px-5 sm:px-8 lg:grid-cols-[1.2fr_0.8fr] lg:px-10">
-            <div className="relative z-10">
-              <div data-gsap="hero-copy">
-                <SectionKicker>Creative media · Photography · Events</SectionKicker>
-              </div>
-              <h1
-                data-gsap="hero-copy"
-                className="mt-6 max-w-4xl font-display text-[clamp(2.8rem,7.2vw,6.4rem)] font-bold uppercase leading-[0.92] tracking-[-0.035em]"
-              >
-                We make <span className="text-brand">moments</span> move.
-              </h1>
-              <p
-                data-gsap="hero-copy"
-                className="mt-6 max-w-2xl text-sm leading-7 text-white/60 sm:text-base sm:leading-8"
-              >
-                A creative media team bringing ideas to life through photography, films, branding, advertising, social media, web design, and event coverage.
-              </p>
-              <div data-gsap="hero-copy" className="mt-8 flex flex-wrap gap-3">
-                <a
-                  href="/portfolio"
-                  className="group inline-flex items-center gap-3 rounded-full bg-brand px-6 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-black shadow-[0_8px_28px_rgba(255,138,0,0.3)] transition-all duration-300 hover:-translate-y-0.5 hover:scale-[1.03] hover:bg-white active:scale-95"
-                >
-                  Explore Portfolio{' '}
-                  <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-                </a>
-                <a
-                  href="#contact"
-                  className="group inline-flex items-center gap-3 rounded-full border border-white/20 px-6 py-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/80 transition-all duration-300 hover:-translate-y-0.5 hover:border-brand hover:text-brand active:scale-95"
-                >
-                  Start a project{' '}
-                  <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                </a>
-              </div>
-            </div>
-
-            <div className="relative z-10 grid grid-cols-2 gap-4 sm:gap-5">
-              {HERO_STATS.map((stat) => (
-                <div
-                  key={stat.label}
-                  data-gsap="hero-stat"
-                  className="border-t border-white/20 pt-4 transition-colors duration-300 hover:border-brand/70"
-                >
-                  <div
-                    {...(stat.target !== null
-                      ? { 'data-gsap-count': stat.target, 'data-gsap-suffix': stat.suffix }
-                      : {})}
-                    className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl"
-                  >
-                    {stat.value}
-                  </div>
-                  <div className="mt-1 text-[9px] uppercase leading-4 tracking-[0.16em] text-white/45">{stat.label}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </header>
+        {/* lenis.dev-style Zoom-Through "ENTER FOURZA" Portal -> Editorial Manifesto & Stats */}
+        <HeroZoomPortalTransition stats={HERO_STATS} />
 
         <CustomContainerRenderer containers={content.customContainers} placement="home-after-hero" />
 
-        <section id="about" ref={aboutRef} className="relative border-y border-white/10 py-20 sm:py-24 lg:py-32">
+        <section id="about" ref={aboutRef} className="relative py-20 sm:py-24 lg:py-32">
           <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20 lg:px-10">
             <div data-gsap="about-reveal">
               <SectionKicker>Our craft · 01</SectionKicker>
@@ -986,7 +796,7 @@ export default function CinematicAgencySite({ content = defaultSiteContent }: { 
                 data-gsap="about-reveal"
                 className="mt-8 border-l border-brand pl-5 text-[10px] uppercase leading-6 tracking-[0.15em] text-white/50"
               >
-                Rathinam Group of Institutions · Naga Rathinam College · Sagar International School
+                Rathinam Group of Institutions · Brindhavan Vidhyalaya Public School · Sagar International School
               </div>
               <div data-gsap="about-reveal" className="mt-8">
                 <a
@@ -1011,14 +821,17 @@ export default function CinematicAgencySite({ content = defaultSiteContent }: { 
 
         <CustomContainerRenderer containers={content.customContainers} placement="home-after-featured" />
 
+        {/* Lusion-style Scroll-Morphing 3D Showreel Stage + Sweeping Orange Ribbon */}
+        <LusionReelShowcase items={content.galleryItems} />
+
         {/* GSAP Lens Shutter Flash & Photo Burst Reveal */}
-        <CameraBurstGallery items={homeGalleryFrames} />
+        <CameraBurstGallery items={homeGalleryFrames} compactHeader />
 
         <CustomContainerRenderer containers={content.customContainers} placement="home-before-contact" />
 
         <section
           ref={ctaRef}
-          className="border-t border-white/10 bg-[radial-gradient(ellipse_at_50%_100%,rgba(255,138,0,0.12),transparent_65%)] px-5 py-20 text-center sm:py-24"
+          className="bg-[radial-gradient(ellipse_at_50%_50%,rgba(255,138,0,0.1),transparent_56%)] px-5 py-20 text-center sm:py-24"
         >
           <p data-gsap="cta-reveal" className="section-kicker justify-center">
             The next frame is yours

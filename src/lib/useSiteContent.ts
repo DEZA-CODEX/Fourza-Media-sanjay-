@@ -2,11 +2,40 @@ import { useEffect, useState } from 'react';
 import { defaultSiteContent, mergeSiteContent, type SiteContent } from '../data/siteContent';
 import { supabase } from './supabaseClient';
 
-let cachedContent: SiteContent | null = null;
+const STORAGE_CACHE_KEY = 'fourza_site_content_swr_v1';
+
+function readStoredContent(): SiteContent | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SiteContent>;
+    if (parsed && typeof parsed === 'object') {
+      return mergeSiteContent(parsed);
+    }
+  } catch {
+    // Ignore corrupt or blocked storage
+  }
+  return null;
+}
+
+function writeStoredContent(content: SiteContent): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(content));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+let cachedContent: SiteContent | null = readStoredContent();
+let cachedJson = cachedContent ? JSON.stringify(cachedContent) : '';
 let inflightRequest: Promise<SiteContent> | null = null;
 
 export async function fetchSiteContent(force = false): Promise<SiteContent> {
-  if (!force && cachedContent) return cachedContent;
+  if (!force && cachedContent && cachedJson) {
+    // Already fresh in memory this session unless explicitly invalidated
+  }
   if (!force && inflightRequest) return inflightRequest;
 
   inflightRequest = (async () => {
@@ -20,8 +49,13 @@ export async function fetchSiteContent(force = false): Promise<SiteContent> {
           .maybeSingle();
         if (!error && data?.content && typeof data.content === 'object') {
           const merged = mergeSiteContent(data.content as Partial<SiteContent>);
-          cachedContent = merged;
-          return merged;
+          const nextJson = JSON.stringify(merged);
+          if (nextJson !== cachedJson) {
+            cachedContent = merged;
+            cachedJson = nextJson;
+            writeStoredContent(merged);
+          }
+          return cachedContent ?? merged;
         }
       } catch {
         // Fall through to Express /api/site-content or defaults
@@ -34,15 +68,23 @@ export async function fetchSiteContent(force = false): Promise<SiteContent> {
       if (response.ok) {
         const data = await response.json();
         const merged = mergeSiteContent(data?.content ?? null);
-        cachedContent = merged;
-        return merged;
+        const nextJson = JSON.stringify(merged);
+        if (nextJson !== cachedJson) {
+          cachedContent = merged;
+          cachedJson = nextJson;
+          writeStoredContent(merged);
+        }
+        return cachedContent ?? merged;
       }
     } catch {
       // Fall through to bundled defaults
     }
 
-    cachedContent = defaultSiteContent;
-    return defaultSiteContent;
+    if (!cachedContent) {
+      cachedContent = defaultSiteContent;
+      cachedJson = JSON.stringify(defaultSiteContent);
+    }
+    return cachedContent;
   })().finally(() => {
     inflightRequest = null;
   });
@@ -52,6 +94,16 @@ export async function fetchSiteContent(force = false): Promise<SiteContent> {
 
 export function invalidateSiteContentCache(next?: SiteContent) {
   cachedContent = next ?? null;
+  cachedJson = next ? JSON.stringify(next) : '';
+  if (next) {
+    writeStoredContent(next);
+  } else if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(STORAGE_CACHE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
 }
 
 export function useSiteContent() {
@@ -62,7 +114,7 @@ export function useSiteContent() {
     let active = true;
     fetchSiteContent().then((result) => {
       if (!active) return;
-      setContent(result);
+      setContent((prev) => (prev === result ? prev : result));
       setLoaded(true);
     });
     return () => {

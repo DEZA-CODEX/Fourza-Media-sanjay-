@@ -36,7 +36,7 @@ function CustomContainerSection({ container }: { container: CustomContainer }) {
     <section
       ref={sectionRef}
       id={`section-${container.id}`}
-      className="relative overflow-hidden border-y border-white/10 bg-black py-16 sm:py-20 lg:py-24"
+      className="relative overflow-hidden bg-black py-16 sm:py-20 lg:py-24"
     >
       <div
         aria-hidden="true"

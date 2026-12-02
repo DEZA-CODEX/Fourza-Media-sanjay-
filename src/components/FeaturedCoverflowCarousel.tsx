@@ -1,514 +1,386 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type TouchEvent } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
+import { useEffect, useRef, type MouseEvent } from 'react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { handleDriveImageError } from '../data/driveMedia';
 import type { Service } from '../data/services';
-import { gsap, prefersReducedMotion } from '../lib/gsap';
+import { gsap, prefersReducedMotion, ScrollTrigger } from '../lib/gsap';
+import { navigate } from '../lib/router';
+import { smoothScrollTo } from '../lib/smoothScroll';
 
 type FeaturedCoverflowCarouselProps = {
   items: Service[];
 };
 
-function getCircularOffset(index: number, activeIndex: number, total: number): number {
-  let offset = index - activeIndex;
-  const half = total / 2;
-  if (offset > half) offset -= total;
-  if (offset < -half) offset += total;
-  return offset;
-}
-
-function getSlotTransform(offset: number) {
-  const abs = Math.abs(offset);
-  const sign = offset === 0 ? 0 : offset > 0 ? 1 : -1;
-
-  if (abs === 0) {
-    return {
-      xPercent: 0,
-      y: 0,
-      z: 90,
-      rotateY: 0,
-      scale: 1,
-      autoAlpha: 1,
-      zIndex: 30,
-    };
-  }
-  if (abs === 1) {
-    return {
-      xPercent: sign * 76,
-      y: 16,
-      z: -45,
-      rotateY: sign * -22,
-      scale: 0.87,
-      autoAlpha: 0.78,
-      zIndex: 20,
-    };
-  }
-  if (abs === 2) {
-    return {
-      xPercent: sign * 142,
-      y: 34,
-      z: -170,
-      rotateY: sign * -36,
-      scale: 0.74,
-      autoAlpha: 0.38,
-      zIndex: 10,
-    };
-  }
-  return {
-    xPercent: sign * 185,
-    y: 48,
-    z: -260,
-    rotateY: sign * -44,
-    scale: 0.64,
-    autoAlpha: 0,
-    zIndex: 1,
-  };
-}
+const FEATURED_BADGE_SLUGS = new Set([
+  'college-events',
+  'wedding-events',
+  'creative-model-shoots',
+]);
 
 export default function FeaturedCoverflowCarousel({ items }: FeaturedCoverflowCarouselProps) {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const [isInView, setIsInView] = useState(true);
-
-  const touchStartX = useRef<number | null>(null);
-  const mouseStartX = useRef<number | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
-  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const sheenRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const imgRefs = useRef<(HTMLImageElement | null)[]>([]);
-  const prevOffsetsRef = useRef<number[]>([]);
-  const mountedRef = useRef(false);
+  const runwayRef = useRef<HTMLDivElement | null>(null);
+  const stickyRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const activeCountRef = useRef<HTMLSpanElement | null>(null);
 
   const total = items.length;
 
-  const prev = useCallback(() => {
-    setActiveIndex((current) => (current === 0 ? total - 1 : current - 1));
-  }, [total]);
-
-  const next = useCallback(() => {
-    setActiveIndex((current) => (current === total - 1 ? 0 : current + 1));
-  }, [total]);
-
+  // Desktop (>= 1024px): lenis.dev-style scroll-driven horizontal showcase (pure GPU translate3d)
   useEffect(() => {
-    const el = sectionRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setIsInView(entry.isIntersecting),
-      { threshold: 0.15 },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+    if (total === 0 || !sectionRef.current) return;
 
-  // 2-second continuous auto-scroll (stable interval without recreating on every slide tick)
-  useEffect(() => {
-    if (total <= 1 || isPaused || !isInView) return;
-    if (prefersReducedMotion()) return;
-    const timer = window.setInterval(next, 2000);
-    return () => window.clearInterval(timer);
-  }, [isInView, isPaused, next, total]);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isInView) return;
-      if (event.key === 'ArrowLeft') prev();
-      if (event.key === 'ArrowRight') next();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isInView, next, prev]);
-
-  // GSAP header reveal on scroll
-  useEffect(() => {
-    if (prefersReducedMotion() || !sectionRef.current) return;
-    const ctx = gsap.context(() => {
-      gsap.from('[data-gsap="carousel-reveal"]', {
-        y: 34,
-        opacity: 0,
-        duration: 0.8,
-        stagger: 0.1,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: 'top 84%',
-          once: true,
-        },
-      });
-    }, sectionRef);
-    return () => ctx.revert();
-  }, [total]);
-
-  // True GSAP 3D Coverflow sliding choreography whenever activeIndex changes
-  useEffect(() => {
-    if (total === 0) return;
     const reduced = prefersReducedMotion();
-    const isInitial = !mountedRef.current;
-    mountedRef.current = true;
+    const mm = gsap.matchMedia();
 
-    const nextOffsets: number[] = [];
+    mm.add('(min-width: 1024px)', () => {
+      const runway = runwayRef.current;
+      const sticky = stickyRef.current;
+      const track = trackRef.current;
+      const progressBar = progressBarRef.current;
+      if (!runway || !sticky || !track) return;
 
-    items.forEach((_, idx) => {
-      const cardEl = cardRefs.current[idx];
-      if (!cardEl) return;
+      const getTravelDistance = () => Math.max(0, track.scrollWidth - sticky.clientWidth);
 
-      const offset = getCircularOffset(idx, activeIndex, total);
-      nextOffsets[idx] = offset;
-      const target = getSlotTransform(offset);
-      const prevOffset = prevOffsetsRef.current[idx];
-      const wrappedAround = prevOffset !== undefined && Math.abs(offset - prevOffset) > 2;
+      const syncRunwayHeight = () => {
+        const travel = getTravelDistance();
+        const nextHeight = Math.max(window.innerHeight + 400, Math.round(window.innerHeight + travel * 0.95));
+        runway.style.height = `${nextHeight}px`;
+      };
 
-      // Skip work for cards that stay completely off-stage
-      if (!isInitial && Math.abs(offset) > 2 && prevOffset !== undefined && Math.abs(prevOffset) > 2) {
+      syncRunwayHeight();
+
+      if (reduced) {
+        gsap.set(track, { x: 0 });
+        if (progressBar) gsap.set(progressBar, { scaleX: 1 });
         return;
       }
 
-      gsap.killTweensOf(cardEl);
-
-      if (isInitial || reduced) {
-        gsap.set(cardEl, {
-          xPercent: target.xPercent,
-          y: target.y,
-          z: target.z,
-          rotateY: target.rotateY,
-          scale: target.scale,
-          autoAlpha: target.autoAlpha,
-          zIndex: target.zIndex,
-          force3D: true,
-        });
-      } else if (wrappedAround) {
-        // Teleport invisibly on the hidden side before smoothly sliding into the visible ring
-        const entrySign = offset >= 0 ? 1 : -1;
-        const hiddenStart = getSlotTransform(entrySign * 3);
-        gsap.set(cardEl, {
-          xPercent: hiddenStart.xPercent,
-          y: hiddenStart.y,
-          z: hiddenStart.z,
-          rotateY: hiddenStart.rotateY,
-          scale: hiddenStart.scale,
-          autoAlpha: 0,
-          zIndex: target.zIndex,
-          force3D: true,
-        });
-        if (Math.abs(offset) <= 2) {
-          gsap.to(cardEl, {
-            xPercent: target.xPercent,
-            y: target.y,
-            z: target.z,
-            rotateY: target.rotateY,
-            scale: target.scale,
-            autoAlpha: target.autoAlpha,
-            duration: 0.85,
-            ease: 'expo.out',
-            overwrite: 'auto',
-          });
-        }
-      } else {
-        gsap.set(cardEl, { zIndex: target.zIndex });
-        gsap.to(cardEl, {
-          xPercent: target.xPercent,
-          y: target.y,
-          z: target.z,
-          rotateY: target.rotateY,
-          scale: target.scale,
-          autoAlpha: target.autoAlpha,
-          duration: 0.85,
-          ease: 'expo.out',
-          overwrite: 'auto',
-        });
+      gsap.set(track, { x: 0, force3D: true });
+      if (progressBar) {
+        gsap.set(progressBar, { scaleX: 0, transformOrigin: 'left center', force3D: true });
       }
 
-      // Active center card: cinematic image zoom-settle, content stagger, and golden sheen sweep
-      if (offset === 0 && !reduced && !isInitial) {
-        const imgEl = imgRefs.current[idx];
-        const sheenEl = sheenRefs.current[idx];
-        const contentEls = cardEl.querySelectorAll('[data-gsap-card-text]');
-
-        if (imgEl) {
-          gsap.fromTo(
-            imgEl,
-            { scale: 1.1 },
-            { scale: 1, duration: 1.35, ease: 'power3.out', overwrite: 'auto' },
-          );
-        }
-
-        if (contentEls.length > 0) {
-          gsap.fromTo(
-            contentEls,
-            { y: 16, opacity: 0 },
-            { y: 0, opacity: 1, duration: 0.55, stagger: 0.06, delay: 0.12, ease: 'power3.out', overwrite: 'auto' },
-          );
-        }
-
-        if (sheenEl) {
-          gsap.fromTo(
-            sheenEl,
-            { xPercent: -130, opacity: 0.75 },
-            { xPercent: 140, opacity: 0, duration: 0.95, delay: 0.1, ease: 'power2.inOut', overwrite: 'auto' },
-          );
-        }
+      const headerEls = sticky.querySelectorAll('[data-gsap="showcase-header"]');
+      if (headerEls.length > 0) {
+        gsap.fromTo(
+          headerEls,
+          { y: 26, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.75,
+            stagger: 0.08,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: runway,
+              start: 'top 82%',
+              once: true,
+            },
+          },
+        );
       }
+
+      let lastCountText = '01';
+      const tl = gsap.timeline({
+        defaults: { ease: 'none' },
+        scrollTrigger: {
+          trigger: runway,
+          start: 'top top',
+          end: 'bottom bottom',
+          scrub: 0.45,
+          invalidateOnRefresh: true,
+          onRefreshInit: () => {
+            syncRunwayHeight();
+          },
+          onUpdate: (self) => {
+            if (!activeCountRef.current) return;
+            const currentIdx = Math.min(total, Math.max(1, Math.round(self.progress * (total - 1)) + 1));
+            const nextText = String(currentIdx).padStart(2, '0');
+            if (nextText !== lastCountText) {
+              lastCountText = nextText;
+              activeCountRef.current.textContent = nextText;
+            }
+          },
+        },
+      });
+
+      tl.to(
+        track,
+        {
+          x: () => -getTravelDistance(),
+          ease: 'none',
+          duration: 1,
+        },
+        0,
+      );
+
+      if (progressBar) {
+        tl.to(
+          progressBar,
+          {
+            scaleX: 1,
+            ease: 'none',
+            duration: 1,
+          },
+          0,
+        );
+      }
+
+      const rafId = window.requestAnimationFrame(() => {
+        syncRunwayHeight();
+        ScrollTrigger.refresh();
+      });
+
+      const onResize = () => {
+        syncRunwayHeight();
+        ScrollTrigger.refresh();
+      };
+      window.addEventListener('resize', onResize, { passive: true });
+
+      return () => {
+        window.cancelAnimationFrame(rafId);
+        window.removeEventListener('resize', onResize);
+      };
     });
 
-    prevOffsetsRef.current = nextOffsets;
-  }, [activeIndex, items, total]);
-
-  const handleTouchStart = (event: TouchEvent) => {
-    setIsPaused(true);
-    touchStartX.current = event.touches[0].clientX;
-  };
-
-  const handleTouchEnd = (event: TouchEvent) => {
-    setIsPaused(false);
-    if (touchStartX.current === null) return;
-    const delta = touchStartX.current - event.changedTouches[0].clientX;
-    if (delta > 40) next();
-    else if (delta < -40) prev();
-    touchStartX.current = null;
-  };
-
-  const handleMouseDown = (event: MouseEvent) => {
-    setIsPaused(true);
-    mouseStartX.current = event.clientX;
-  };
-
-  const handleMouseUp = (event: MouseEvent) => {
-    if (mouseStartX.current !== null) {
-      const delta = mouseStartX.current - event.clientX;
-      if (delta > 50) next();
-      else if (delta < -50) prev();
-      mouseStartX.current = null;
-    }
-    setIsPaused(false);
-  };
+    return () => mm.revert();
+  }, [total]);
 
   if (total === 0) return null;
+
+  const openService = (event: MouseEvent<HTMLAnchorElement>, slug: string) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    navigate(`/portfolio/${slug}`, { scrollTop: true });
+  };
+
+  const openAllServices = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    navigate('/portfolio', { scrollTop: true });
+  };
+
+  const jumpToContact = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    smoothScrollTo('#contact', -84);
+  };
+
+  const renderCard = (service: Service, idx: number, mobile = false) => {
+    const isFeatured = FEATURED_BADGE_SLUGS.has(service.slug) || idx === 0;
+    return (
+      <a
+        key={`${service.slug}-${mobile ? 'm' : 'd'}`}
+        href={`/portfolio/${service.slug}`}
+        onClick={(e) => openService(e, service.slug)}
+        data-cursor="view"
+        className={`group block shrink-0 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand ${
+          mobile ? 'w-[82vw] max-w-[420px] snap-start' : 'w-[460px] xl:w-[540px]'
+        }`}
+      >
+        {/* Crisp 16:10 editorial media container (lenis.dev aesthetic) */}
+        <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[6px] border border-white/12 bg-zinc-950 transition-colors duration-300 group-hover:border-brand/75">
+          <img
+            src={service.image}
+            alt={service.title}
+            width={540}
+            height={338}
+            draggable={false}
+            referrerPolicy="no-referrer"
+            onError={handleDriveImageError}
+            loading={idx < 3 ? 'eager' : 'lazy'}
+            decoding="async"
+            style={{ objectPosition: service.imagePosition || 'center center' }}
+            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05] select-none"
+          />
+
+          {/* Subtle vignette for badge contrast */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/20 opacity-80 transition-opacity duration-300 group-hover:opacity-45"
+          />
+
+          {/* Top-right index + reveal arrow */}
+          <div className="pointer-events-none absolute right-3.5 top-3.5 flex items-center gap-2">
+            <span className="rounded-full border border-white/15 bg-black/75 px-2.5 py-1 font-mono text-[10px] tracking-[0.18em] text-white/75">
+              {String(idx + 1).padStart(2, '0')}
+            </span>
+            <span className="flex h-7 w-7 translate-y-1 items-center justify-center rounded-full bg-brand text-black opacity-0 transition-[transform,opacity] duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </span>
+          </div>
+
+          {/* lenis.dev signature bottom-left FEATURED corner tag */}
+          {isFeatured && (
+            <span className="pointer-events-none absolute bottom-3.5 left-3.5 rounded-[3px] bg-brand px-2.5 py-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-black">
+              Featured
+            </span>
+          )}
+        </div>
+
+        {/* Clean metadata directly below the frame */}
+        <div className="mt-4 flex items-baseline justify-between gap-4 pr-1">
+          <div className="min-w-0">
+            <h3 className="truncate font-display text-lg font-bold uppercase tracking-[-0.02em] text-white transition-colors duration-300 group-hover:text-brand xl:text-xl">
+              {service.title}
+            </h3>
+            <p className="mt-1 truncate text-xs text-white/48 sm:text-[13px]">
+              {service.category} · {service.summary}
+            </p>
+          </div>
+          <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.18em] text-white/45 transition-colors duration-300 group-hover:text-brand">
+            View ↗
+          </span>
+        </div>
+      </a>
+    );
+  };
 
   return (
     <section
       id="selected-work"
       ref={sectionRef}
-      className="relative overflow-hidden py-20 sm:py-24 lg:py-32 select-none"
-      aria-label="Featured Portfolio Stories Carousel"
+      aria-label="Featured Portfolio Horizontal Showcase"
+      className="relative bg-black select-none"
     >
-      <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
-        <div className="mb-10 flex flex-col gap-6 sm:mb-12 md:flex-row md:items-end md:justify-between">
-          <div data-gsap="carousel-reveal" className="max-w-3xl">
-            <p className="section-kicker">Selected portfolio · 02</p>
-            <h2 className="section-title mt-5">
-              Stories worth <span className="text-brand">staying for.</span>
-            </h2>
-          </div>
-          <div data-gsap="carousel-reveal" className="flex items-center gap-4">
-            <a
-              href="/portfolio"
-              className="group inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-white/65 transition-colors hover:text-brand"
-            >
-              All services
-              <ArrowUpRight className="h-4 w-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-            </a>
-            <div className="hidden items-center gap-2 sm:flex">
-              <button
-                type="button"
-                onClick={prev}
-                aria-label="Previous featured story"
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white transition-all duration-300 hover:scale-105 hover:border-brand hover:bg-brand hover:text-black active:scale-95"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={next}
-                aria-label="Next featured story"
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white transition-all duration-300 hover:scale-105 hover:border-brand hover:bg-brand hover:text-black active:scale-95"
-              >
-                <ArrowRight className="h-4 w-4" />
-              </button>
+      {/* ================= DESKTOP (>= 1024px): LENIS.DEV SCROLL-DRIVEN HORIZONTAL SHOWCASE ================= */}
+      <div
+        ref={runwayRef}
+        style={{ height: '2600px' }}
+        className="relative hidden lg:block"
+      >
+        <div
+          ref={stickyRef}
+          style={{ contain: 'layout paint' }}
+          className="sticky top-0 flex h-[100svh] w-full flex-col justify-center overflow-hidden bg-black pt-14"
+        >
+          {/* Subtle ambient radial studio glow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,rgba(255,138,0,0.07)_0%,rgba(44,63,66,0.08)_30%,transparent_56%)]"
+          />
+
+          {/* Top Editorial Header Row */}
+          <div className="relative z-10 mx-auto mb-8 flex w-full max-w-7xl items-end justify-between gap-8 px-8 xl:mb-10 xl:px-10">
+            <div data-gsap="showcase-header" className="max-w-3xl">
+              <p className="section-kicker">Selected portfolio · 02</p>
+              <h2 className="mt-4 font-display text-[clamp(2.2rem,4.3vw,3.9rem)] font-bold uppercase leading-[0.95] tracking-[-0.035em] text-white">
+                Stories worth <span className="text-brand">staying for.</span>
+              </h2>
             </div>
+
+            <div data-gsap="showcase-header" className="flex items-center gap-6 pb-1">
+              <div className="font-mono text-xs tracking-[0.2em] text-white/45">
+                <span ref={activeCountRef} className="text-brand">
+                  01
+                </span>{' '}
+                / {String(total).padStart(2, '0')}
+              </div>
+              <a
+                href="/portfolio"
+                onClick={openAllServices}
+                className="group inline-flex items-center gap-2 border-b border-white/20 pb-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75 transition-colors hover:border-brand hover:text-brand"
+              >
+                All services
+                <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              </a>
+            </div>
+          </div>
+
+          {/* Horizontal Scroll Track (single GPU-accelerated translate3d layer) */}
+          <div className="relative z-10 w-full overflow-visible">
+            <div
+              ref={trackRef}
+              className="flex w-max items-start gap-7 pl-[max(2rem,calc((100vw-80rem)/2+2.5rem))] pr-20 will-change-transform xl:gap-8 xl:pr-28"
+            >
+              {items.map((service, idx) => renderCard(service, idx, false))}
+
+              {/* lenis.dev signature closing CTA card at the end of the horizontal rail */}
+              <div className="flex aspect-[16/10] w-[360px] shrink-0 flex-col items-start justify-center border-l border-white/12 pl-10 xl:w-[400px] xl:pl-12">
+                <p className="font-mono text-xs uppercase tracking-[0.2em] text-white/50">
+                  Want to see more?
+                </p>
+                <a
+                  href="/portfolio"
+                  onClick={openAllServices}
+                  className="group mt-5 inline-flex items-center gap-3 rounded-full bg-brand px-7 py-4 text-[11px] font-bold uppercase tracking-[0.2em] text-black transition-colors duration-300 hover:bg-white active:scale-95"
+                >
+                  <span>Explore All Services</span>
+                  <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+                </a>
+                <p className="mt-5 text-xs leading-6 text-white/45">
+                  Planning an event or brand campaign?{' '}
+                  <a
+                    href="#contact"
+                    onClick={jumpToContact}
+                    className="border-b border-white/30 pb-0.5 text-white/80 transition-colors hover:border-brand hover:text-brand"
+                  >
+                    Work with Fourza
+                  </a>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom live horizontal scrub progress rail */}
+          <div className="relative z-10 mx-auto mt-9 flex w-full max-w-7xl items-center justify-between gap-6 px-8 xl:mt-11 xl:px-10">
+            <div className="relative h-[2px] flex-1 overflow-hidden bg-white/10">
+              <div
+                ref={progressBarRef}
+                className="h-full w-full origin-left bg-brand will-change-transform"
+              />
+            </div>
+            <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.22em] text-white/40">
+              Scroll to explore →
+            </span>
           </div>
         </div>
       </div>
 
-      {/* True 3D GSAP Perspective Coverflow Stage */}
-      <div
-        data-cursor="drag"
-        style={{ perspective: '1400px', transformStyle: 'preserve-3d' }}
-        className="relative flex h-[430px] w-full cursor-grab items-center justify-center px-4 active:cursor-grabbing sm:h-[510px] md:h-[560px] lg:h-[600px]"
-        onMouseLeave={() => {
-          mouseStartX.current = null;
-          setIsPaused(false);
-        }}
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        onMouseDown={handleMouseDown}
-        onMouseUp={handleMouseUp}
-      >
-        {items.map((service, idx) => {
-          const offset = getCircularOffset(idx, activeIndex, total);
-          const isCenter = offset === 0;
-          const isAdjacent = Math.abs(offset) === 1;
-          const isVisible = Math.abs(offset) <= 2;
-
-          return (
-            <div
-              key={service.slug}
-              ref={(el) => {
-                cardRefs.current[idx] = el;
-              }}
-              role="button"
-              tabIndex={isCenter ? 0 : -1}
-              aria-hidden={!isVisible}
-              onClick={() => {
-                if (isCenter) {
-                  window.location.href = `/portfolio/${service.slug}`;
-                } else {
-                  setActiveIndex(idx);
-                }
-              }}
-              onKeyDown={(e) => {
-                if (isCenter && (e.key === 'Enter' || e.key === ' ')) {
-                  e.preventDefault();
-                  window.location.href = `/portfolio/${service.slug}`;
-                }
-              }}
-              className={`group absolute bottom-0 top-0 my-auto h-[370px] w-[265px] cursor-pointer overflow-hidden border bg-zinc-950 gpu-layer will-change-transform select-none sm:h-[460px] sm:w-[340px] md:h-[510px] md:w-[390px] lg:h-[550px] lg:w-[430px] ${
-                isCenter
-                  ? 'border-brand/65 ring-1 ring-brand/25 shadow-[0_18px_42px_rgba(0,0,0,0.85)]'
-                  : 'border-white/12 shadow-[0_10px_24px_rgba(0,0,0,0.55)]'
-              } ${!isVisible ? 'pointer-events-none' : ''}`}
-            >
-              <img
-                ref={(el) => {
-                  imgRefs.current[idx] = el;
-                }}
-                src={service.image}
-                alt={service.title}
-                draggable={false}
-                referrerPolicy="no-referrer"
-                onError={handleDriveImageError}
-                loading={isCenter || isAdjacent ? 'eager' : 'lazy'}
-                decoding="async"
-                style={{ objectPosition: service.imagePosition || 'center center' }}
-                className="h-full w-full object-cover select-none transition-transform duration-700 ease-out group-hover:scale-105"
-              />
-
-              {/* Diagonal golden sheen sweep triggered on center arrival */}
-              <div
-                ref={(el) => {
-                  sheenRefs.current[idx] = el;
-                }}
-                aria-hidden="true"
-                style={{
-                  opacity: 0,
-                  background:
-                    'linear-gradient(110deg, transparent 25%, rgba(255, 195, 110, 0.28) 50%, transparent 75%)',
-                }}
-                className="pointer-events-none absolute inset-0 z-10"
-              />
-
-              <div
-                className={`absolute inset-0 transition-opacity duration-500 ${
-                  isCenter
-                    ? 'bg-gradient-to-t from-black/95 via-black/38 to-black/15 opacity-90 group-hover:opacity-95'
-                    : 'bg-black/62 group-hover:bg-black/40'
-                }`}
-              />
-
-              <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-6 sm:p-7">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="border border-brand/35 bg-black/80 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-brand">
-                    {service.category}
-                  </span>
-                  <span className="font-mono text-[10px] tracking-[0.2em] text-white/55">
-                    {String(idx + 1).padStart(2, '0')}
-                  </span>
-                </div>
-
-                <div className="my-auto text-center">
-                  <h3
-                    data-gsap-card-text
-                    className={`font-display font-bold uppercase tracking-[-0.04em] text-white transition-all duration-300 ${
-                      isCenter
-                        ? 'text-3xl leading-[0.94] drop-shadow-md sm:text-4xl'
-                        : 'text-2xl leading-[0.95] opacity-85 sm:text-3xl'
-                    }`}
-                  >
-                    {service.title}
-                  </h3>
-                  <p
-                    data-gsap-card-text
-                    className="mx-auto mt-3 line-clamp-2 max-w-xs text-xs leading-relaxed text-white/75 sm:text-sm"
-                  >
-                    {service.summary}
-                  </p>
-                </div>
-
-                <div className="flex items-center justify-center">
-                  <span
-                    data-gsap-card-text
-                    className={`pointer-events-auto inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[10px] font-semibold uppercase tracking-[0.2em] transition-all duration-300 ${
-                      isCenter
-                        ? 'bg-brand text-black shadow-[0_6px_24px_rgba(255,138,0,0.35)] hover:scale-105 hover:bg-white group-hover:-translate-y-0.5'
-                        : 'border border-white/25 bg-black/60 text-white opacity-0 group-hover:opacity-100'
-                    }`}
-                  >
-                    View the story
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-
-        {/* Mobile overlay arrows */}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            prev();
-          }}
-          aria-label="Previous slide"
-          className="absolute left-3 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/75 text-white backdrop-blur-md transition-all active:scale-95 hover:border-brand hover:text-brand sm:hidden"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            next();
-          }}
-          aria-label="Next slide"
-          className="absolute right-3 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/75 text-white backdrop-blur-md transition-all active:scale-95 hover:border-brand hover:text-brand sm:hidden"
-        >
-          <ArrowRight className="h-4 w-4" />
-        </button>
-      </div>
-
-      {/* Animated expanding pill pagination dots */}
-      <div className="mt-8 flex items-center justify-center gap-2.5" role="tablist" aria-label="Featured stories pagination">
-        {items.map((item, idx) => (
-          <button
-            key={item.slug}
-            type="button"
-            role="tab"
-            aria-selected={activeIndex === idx}
-            aria-label={`Go to slide ${idx + 1}: ${item.title}`}
-            onClick={() => setActiveIndex(idx)}
-            className={`relative h-2 cursor-pointer overflow-hidden rounded-full transition-all duration-500 ${
-              activeIndex === idx
-                ? 'w-10 bg-white/20 shadow-[0_0_12px_rgba(255,138,0,0.45)]'
-                : 'w-2 bg-white/20 hover:bg-white/45'
-            }`}
+      {/* ================= MOBILE & TABLET (< 1024px): NATIVE TOUCH HORIZONTAL SNAP RAIL ================= */}
+      <div className="py-16 sm:py-20 lg:hidden">
+        <div className="mx-auto mb-8 flex max-w-7xl flex-col gap-4 px-5 sm:flex-row sm:items-end sm:justify-between sm:px-8">
+          <div>
+            <p className="section-kicker">Selected portfolio · 02</p>
+            <h2 className="section-title mt-4">
+              Stories worth <span className="text-brand">staying for.</span>
+            </h2>
+          </div>
+          <a
+            href="/portfolio"
+            onClick={openAllServices}
+            className="group inline-flex items-center gap-2 self-start border-b border-brand/50 pb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/75 hover:text-brand sm:self-auto"
           >
-            {activeIndex === idx && (
-              <span
-                key={`progress-${activeIndex}`}
-                className="block h-full w-full origin-left bg-brand"
-                style={{ animation: 'carouselProgress2s 2s linear forwards' }}
-              />
-            )}
-          </button>
-        ))}
+            All services
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </a>
+        </div>
+
+        <div className="flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-4 sm:px-8">
+          {items.map((service, idx) => renderCard(service, idx, true))}
+
+          <div className="flex w-[76vw] max-w-[320px] shrink-0 snap-start flex-col items-start justify-center rounded-[6px] border border-white/12 bg-zinc-950/80 p-7">
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/50">
+              Want to see more?
+            </p>
+            <a
+              href="/portfolio"
+              onClick={openAllServices}
+              className="mt-4 inline-flex items-center gap-2.5 rounded-full bg-brand px-5 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-black"
+            >
+              Explore All Services
+              <ArrowRight className="h-3.5 w-3.5" />
+            </a>
+            <p className="mt-4 text-xs text-white/50">
+              Need a shoot or campaign?{' '}
+              <a href="#contact" onClick={jumpToContact} className="underline hover:text-brand">
+                Work with Fourza
+              </a>
+            </p>
+          </div>
+        </div>
       </div>
     </section>
   );

@@ -54,9 +54,9 @@ export default function SiteFooter() {
   };
 
   return (
-    <footer className="border-t border-white/10 bg-black">
+    <footer className="bg-black">
       <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8 lg:px-10">
-        <div className="grid grid-cols-1 gap-10 border-b border-white/10 pb-12 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
+        <div className="grid grid-cols-1 gap-10 pb-12 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
           {/* Column 1: Brand & Address */}
           <div className="space-y-5 lg:col-span-4">
             <a

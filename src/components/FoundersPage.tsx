@@ -314,7 +314,7 @@ export default function FoundersPage({
         {/* PANEL 1: FULL-SCREEN FOURZA EDITORIAL SCROLL HERO */}
         <section
           ref={heroRef}
-          className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden border-b border-white/10 px-5 pt-24 pb-16 text-center sm:px-8"
+          className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-5 pt-24 pb-16 text-center sm:px-8"
         >
           {/* Fourza signature noise grid + brand orange & slate ambient atmosphere */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 noise-layer opacity-30" />
@@ -547,7 +547,7 @@ export default function FoundersPage({
         </section>
 
         {/* Vision & Mission Editorial Statement */}
-        <section ref={missionRef} className="relative border-t border-white/10 py-20 sm:py-24">
+        <section ref={missionRef} className="relative py-20 sm:py-24">
           <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
             <div className="border border-white/12 bg-[radial-gradient(circle_at_18%_25%,rgba(255,138,0,0.12),transparent_42%),radial-gradient(circle_at_86%_80%,rgba(44,63,66,0.22),transparent_40%),rgba(255,255,255,0.02)] p-8 sm:p-12 lg:p-14">
               <div className="grid items-center gap-8 lg:grid-cols-[1.2fr_0.8fr]">

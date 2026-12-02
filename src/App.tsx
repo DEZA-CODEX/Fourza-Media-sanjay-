@@ -4,6 +4,7 @@ import CinematicCursor from './components/CinematicCursor';
 import { galleryFiles } from 'virtual:fourza-gallery';
 import { getFounderSlug } from './data/siteContent';
 import { usePathname } from './lib/router';
+import { startSmoothScroll } from './lib/smoothScroll';
 import {
   loadAdminDashboard,
   loadFounderDetailPage,
@@ -108,6 +109,11 @@ export default function App() {
   }, [pathname, service, founder]);
 
   const isUtilityRoute = pathname === '/admin' || pathname === '/login';
+
+  useEffect(() => {
+    if (isUtilityRoute) return;
+    return startSmoothScroll();
+  }, [isUtilityRoute]);
 
   let page;
   if (pathname === '/') {

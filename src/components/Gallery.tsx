@@ -169,7 +169,7 @@ export default function Gallery({ items, customContainers = [] }: GalleryProps) 
 
           <div
             data-gsap="gallery-header"
-            className="mt-10 flex flex-wrap gap-2 border-y border-white/10 py-4"
+            className="mt-10 flex flex-wrap gap-2 py-4"
             aria-label="Filter gallery by category"
           >
             {categories.map((category) => (

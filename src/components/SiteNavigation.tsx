@@ -2,6 +2,7 @@ import { useEffect, useState, type MouseEvent } from 'react';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
 import { navigate, usePathname } from '../lib/router';
 import { preloadRoute } from '../lib/routePreload';
+import { smoothScrollTo } from '../lib/smoothScroll';
 import BrandLogo from './BrandLogo';
 
 const links = [
@@ -9,7 +10,6 @@ const links = [
   { label: 'Portfolio', href: '/portfolio', section: 'portfolio' },
   { label: 'Gallery', href: '/gallery', section: 'gallery' },
   { label: 'Founders', href: '/founders', section: 'founders' },
-  { label: 'About', href: '/#about', section: 'about' },
   { label: 'Contact', href: '/#contact', section: 'contact' },
 ];
 
@@ -36,14 +36,14 @@ export default function SiteNavigation() {
       const targetId = href.slice(2);
       if (pathname === '/') {
         event.preventDefault();
-        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        smoothScrollTo(`#${targetId}`, targetId === 'home' ? 0 : -84);
         window.history.replaceState({}, '', href);
       } else {
         event.preventDefault();
         navigate('/', { scrollTop: true });
         window.requestAnimationFrame(() => {
           window.setTimeout(() => {
-            document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            smoothScrollTo(`#${targetId}`, targetId === 'home' ? 0 : -84);
           }, 80);
         });
       }
@@ -108,8 +108,8 @@ export default function SiteNavigation() {
       <header
         className={`site-header fixed inset-x-0 top-0 z-50 gpu-layer transition-colors duration-300 ${
           scrolled
-            ? 'border-b border-white/10 bg-black/88 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.45)]'
-            : 'border-b border-transparent bg-gradient-to-b from-black/75 via-black/30 to-transparent'
+            ? 'bg-black/92'
+            : 'bg-gradient-to-b from-black/75 via-black/30 to-transparent'
         }`}
       >
         <nav
@@ -119,13 +119,13 @@ export default function SiteNavigation() {
           <a
             href="/#home"
             onClick={(e) => handleNavClick(e, '/#home')}
-            className="group flex items-center drop-shadow-[0_2px_8px_rgba(0,0,0,0.55)] transition-transform duration-300 hover:scale-[1.02]"
+            className="group flex items-center transition-transform duration-300 hover:scale-[1.02]"
             aria-label="Fourza Media Private Limited home"
           >
             <BrandLogo size="md" />
           </a>
 
-          <div className="hidden items-center gap-5 drop-shadow-[0_2px_8px_rgba(0,0,0,0.55)] md:flex lg:gap-8">
+          <div className="hidden items-center gap-5 md:flex lg:gap-8">
             {links.map((link) => {
               const isActive = currentPage === link.section;
               return (

@@ -754,7 +754,7 @@ export default function FounderDetailPage({ founder, allFounders }: FounderDetai
 
       {/* OTHER FOUNDERS — Clean Circular Avatars + Open Typography (Zero rectangle boxes!) */}
       {otherFounders.length > 0 && (
-        <section className="relative border-t border-white/10 bg-black py-20 sm:py-24">
+        <section className="relative bg-black py-20 sm:py-24">
           <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div>

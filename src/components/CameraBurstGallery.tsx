@@ -3,14 +3,16 @@ import { Aperture, ArrowUpRight, Camera, Sparkles } from 'lucide-react';
 import { handleDriveImageError } from '../data/driveMedia';
 import type { GalleryItem } from '../data/gallery';
 import { gsap, prefersReducedMotion, ScrollTrigger } from '../lib/gsap';
+import { navigate } from '../lib/router';
 
 type CameraBurstGalleryProps = {
   items: GalleryItem[];
+  compactHeader?: boolean;
 };
 
 const BURST_ORDER = [0, 1, 4, 2, 5, 3, 6, 7];
 
-export default function CameraBurstGallery({ items }: CameraBurstGalleryProps) {
+export default function CameraBurstGallery({ items, compactHeader = false }: CameraBurstGalleryProps) {
   const frames = items.slice(0, 8);
   const sectionRef = useRef<HTMLElement | null>(null);
   const cameraRef = useRef<HTMLDivElement | null>(null);
@@ -178,18 +180,23 @@ export default function CameraBurstGallery({ items }: CameraBurstGalleryProps) {
     const ctx = gsap.context(() => {
       const headerEls = section.querySelectorAll('[data-gsap="burst-header"]');
       if (headerEls.length > 0) {
-        gsap.from(headerEls, {
-          y: 28,
-          opacity: 0,
-          duration: 0.75,
-          stagger: 0.1,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: section,
-            start: 'top 84%',
-            once: true,
+        gsap.fromTo(
+          headerEls,
+          { y: 28, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.75,
+            stagger: 0.1,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: section,
+              start: 'top 84%',
+              once: true,
+            },
           },
-        });
+        );
       }
 
       ScrollTrigger.create({
@@ -212,15 +219,22 @@ export default function CameraBurstGallery({ items }: CameraBurstGalleryProps) {
       <a
         key={`${item.src}-${index}`}
         href="/gallery"
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          navigate('/gallery', { scrollTop: true });
+        }}
         ref={(el) => {
           cardRefs.current[index] = el;
         }}
-        className="group relative block overflow-hidden border border-white/15 bg-zinc-950 p-1.5 transition-all duration-300 hover:-translate-y-1 hover:scale-[1.03] hover:border-brand/70 hover:shadow-[0_20px_42px_rgba(0,0,0,0.65),0_0_25px_rgba(255,138,0,0.16)] gpu-layer will-change-transform"
+        className="group relative block overflow-hidden border border-white/15 bg-zinc-950 p-1.5 transition-colors duration-300 hover:border-brand/70 gpu-layer will-change-transform"
       >
         <div className="relative aspect-[16/11] w-full overflow-hidden bg-zinc-900">
           <img
             src={item.thumbnail ?? item.src}
             alt={item.alt}
+            width={640}
+            height={440}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
@@ -256,24 +270,38 @@ export default function CameraBurstGallery({ items }: CameraBurstGalleryProps) {
     <section
       ref={sectionRef}
       id="gallery-preview"
-      className="relative overflow-hidden border-y border-white/10 py-20 sm:py-24 lg:py-32 select-none"
+      style={{ contain: 'layout style' }}
+      className="relative overflow-hidden py-20 sm:py-24 lg:py-32 select-none"
       aria-label="Captured Through Our Lens photo burst showcase"
     >
       <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(255,138,0,0.14)_0%,rgba(44,63,66,0.14)_38%,transparent_72%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(255,138,0,0.11)_0%,rgba(44,63,66,0.10)_30%,transparent_58%)]"
         aria-hidden="true"
       />
 
       <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
         <div className="mb-10 flex flex-col gap-6 sm:mb-14 sm:flex-row sm:items-end sm:justify-between">
           <div data-gsap="burst-header">
-            <p className="section-kicker">Captured through our lens · 03</p>
-            <h2 className="section-title mt-5 max-w-3xl">
-              Life, in <span className="text-brand">frames.</span>
-            </h2>
+            <p className="section-kicker">
+              {compactHeader ? 'Interactive shutter burst · Fourza lens' : 'Captured through our lens · 03'}
+            </p>
+            {compactHeader ? (
+              <h3 className="mt-4 font-display text-[clamp(1.85rem,3.6vw,3.1rem)] font-bold uppercase leading-[0.98] tracking-[-0.03em] text-white">
+                Explore frames in <span className="text-brand">full burst.</span>
+              </h3>
+            ) : (
+              <h2 className="section-title mt-5 max-w-3xl">
+                Life, in <span className="text-brand">frames.</span>
+              </h2>
+            )}
           </div>
           <a
             href="/gallery"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              navigate('/gallery', { scrollTop: true });
+            }}
             data-gsap="burst-header"
             className="group inline-flex items-center gap-3 self-start border-b border-brand/60 pb-2 text-[11px] uppercase tracking-[0.2em] text-white/80 transition-colors hover:text-brand sm:self-auto"
           >

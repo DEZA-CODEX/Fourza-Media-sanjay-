@@ -180,7 +180,7 @@ export default function ServiceDetailPage({ service, allServices = services }: S
       <main ref={mainRef} className="bg-black pt-[76px]">
         <section
           ref={heroSectionRef}
-          className="relative flex min-h-[72vh] items-end overflow-hidden border-b border-white/10"
+          className="relative flex min-h-[72vh] items-end overflow-hidden"
         >
           <img
             ref={heroImgRef}
@@ -230,7 +230,7 @@ export default function ServiceDetailPage({ service, allServices = services }: S
         </section>
 
         {service.highlights && (
-          <section className="border-y border-white/10 bg-white/[0.02]">
+          <section className="bg-white/[0.02]">
             <div className="mx-auto grid max-w-7xl grid-cols-1 divide-y divide-white/10 px-5 sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-8 lg:px-10">
               {service.highlights.map((highlight) => (
                 <div
@@ -292,7 +292,7 @@ export default function ServiceDetailPage({ service, allServices = services }: S
         </section>
 
         {related.length > 0 && (
-          <section className="border-t border-white/10 py-20 sm:py-24">
+          <section className="py-20 sm:py-24">
             <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
               <p className="section-kicker">Continue exploring · Related work</p>
               <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -317,7 +317,7 @@ export default function ServiceDetailPage({ service, allServices = services }: S
           </section>
         )}
 
-        <section className="border-t border-white/10 bg-[radial-gradient(ellipse_at_50%_100%,rgba(255,138,0,0.12),transparent_60%)] px-5 py-20 text-center sm:px-8 sm:py-28">
+        <section className="bg-[radial-gradient(ellipse_at_50%_50%,rgba(255,138,0,0.1),transparent_56%)] px-5 py-20 text-center sm:px-8 sm:py-28">
           <p data-gsap="detail-cta" className="section-kicker justify-center">
             Have a story to tell?
           </p>

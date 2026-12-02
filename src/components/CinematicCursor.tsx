@@ -32,9 +32,8 @@ function detectCursorMode(target: EventTarget | null): CursorMode {
 export default function CinematicCursor({ hideNativeCursor = true }: CinematicCursorProps) {
   const [enabled, setEnabled] = useState(false);
 
-  const glowRef = useRef<HTMLDivElement | null>(null);
-  const ringRef = useRef<HTMLDivElement | null>(null);
-  const labelWrapRef = useRef<HTMLDivElement | null>(null);
+  const ringWrapRef = useRef<HTMLDivElement | null>(null);
+  const ringVisualRef = useRef<HTMLDivElement | null>(null);
   const labelTextRef = useRef<HTMLSpanElement | null>(null);
   const dotRef = useRef<HTMLDivElement | null>(null);
   const rippleRef = useRef<HTMLDivElement | null>(null);
@@ -64,33 +63,27 @@ export default function CinematicCursor({ hideNativeCursor = true }: CinematicCu
 
   useEffect(() => {
     if (!enabled) return;
-    const glow = glowRef.current;
-    const ring = ringRef.current;
-    const labelWrap = labelWrapRef.current;
+    const ringWrap = ringWrapRef.current;
+    const ringVisual = ringVisualRef.current;
     const labelText = labelTextRef.current;
     const dot = dotRef.current;
     const ripple = rippleRef.current;
-    if (!glow || !ring || !labelWrap || !labelText || !dot || !ripple) return;
+    if (!ringWrap || !ringVisual || !labelText || !dot || !ripple) return;
 
-    // GPU-composited positioning only — zero width/height layout thrash and zero backdrop-blur readback
-    gsap.set([glow, ring, labelWrap, dot, ripple], {
+    // Minimal 2-layer GPU tracking (ring wrapper + precision dot) — zero giant translucent spotlight
+    gsap.set([ringWrap, dot, ripple], {
       xPercent: -50,
       yPercent: -50,
       opacity: 0,
       force3D: true,
     });
+    gsap.set(labelText, { opacity: 0 });
 
-    const moveDotX = gsap.quickTo(dot, 'x', { duration: 0.06, ease: 'power3.out' });
-    const moveDotY = gsap.quickTo(dot, 'y', { duration: 0.06, ease: 'power3.out' });
+    const moveDotX = gsap.quickTo(dot, 'x', { duration: 0.05, ease: 'power3.out' });
+    const moveDotY = gsap.quickTo(dot, 'y', { duration: 0.05, ease: 'power3.out' });
 
-    const moveRingX = gsap.quickTo(ring, 'x', { duration: 0.28, ease: 'power3.out' });
-    const moveRingY = gsap.quickTo(ring, 'y', { duration: 0.28, ease: 'power3.out' });
-
-    const moveLabelX = gsap.quickTo(labelWrap, 'x', { duration: 0.28, ease: 'power3.out' });
-    const moveLabelY = gsap.quickTo(labelWrap, 'y', { duration: 0.28, ease: 'power3.out' });
-
-    const moveGlowX = gsap.quickTo(glow, 'x', { duration: 0.55, ease: 'power2.out' });
-    const moveGlowY = gsap.quickTo(glow, 'y', { duration: 0.55, ease: 'power2.out' });
+    const moveRingX = gsap.quickTo(ringWrap, 'x', { duration: 0.22, ease: 'power3.out' });
+    const moveRingY = gsap.quickTo(ringWrap, 'y', { duration: 0.22, ease: 'power3.out' });
 
     const applyMode = (nextMode: CursorMode) => {
       if (modeRef.current === nextMode) return;
@@ -99,66 +92,62 @@ export default function CinematicCursor({ hideNativeCursor = true }: CinematicCu
       if (nextMode === 'text') {
         labelText.textContent = '';
         ringBaseScaleRef.current = 1;
-        gsap.to([ring, dot, labelWrap], { opacity: 0, duration: 0.18, ease: 'power2.out', overwrite: 'auto' });
-        gsap.to(glow, { opacity: 0.3, duration: 0.25, ease: 'power2.out', overwrite: 'auto' });
+        gsap.to([ringWrap, dot], { opacity: 0, duration: 0.16, ease: 'power2.out', overwrite: 'auto' });
+        gsap.to(labelText, { opacity: 0, duration: 0.14, overwrite: 'auto' });
         return;
-      }
-
-      if (visibleRef.current) {
-        gsap.to(glow, { opacity: 1, duration: 0.28, ease: 'power2.out', overwrite: 'auto' });
       }
 
       if (nextMode === 'view' || nextMode === 'drag') {
         labelText.textContent = nextMode === 'view' ? 'VIEW' : 'DRAG';
-        ringBaseScaleRef.current = 1.95;
-        gsap.to(ring, {
-          scale: 1.95,
-          opacity: visibleRef.current ? 1 : 0,
+        ringBaseScaleRef.current = 1.9;
+        gsap.to(ringWrap, { opacity: visibleRef.current ? 1 : 0, duration: 0.18, overwrite: 'auto' });
+        gsap.to(ringVisual, {
+          scale: 1.9,
           borderColor: 'rgba(255, 138, 0, 0.9)',
-          backgroundColor: 'rgba(10, 10, 10, 0.78)',
-          duration: 0.24,
-          ease: 'power3.out',
-          overwrite: 'auto',
-        });
-        gsap.to(labelWrap, { opacity: visibleRef.current ? 1 : 0, duration: 0.2, ease: 'power2.out', overwrite: 'auto' });
-        gsap.to(dot, { opacity: 0, scale: 0.2, duration: 0.18, ease: 'power2.out', overwrite: 'auto' });
-      } else if (nextMode === 'pointer') {
-        labelText.textContent = '';
-        ringBaseScaleRef.current = 1.45;
-        gsap.to(ring, {
-          scale: 1.45,
-          opacity: visibleRef.current ? 1 : 0,
-          borderColor: 'rgba(255, 138, 0, 0.95)',
-          backgroundColor: 'rgba(255, 138, 0, 0.12)',
+          backgroundColor: 'rgba(10, 10, 10, 0.82)',
           duration: 0.22,
           ease: 'power3.out',
           overwrite: 'auto',
         });
-        gsap.to(labelWrap, { opacity: 0, duration: 0.15, overwrite: 'auto' });
+        gsap.to(labelText, { opacity: visibleRef.current ? 1 : 0, duration: 0.18, overwrite: 'auto' });
+        gsap.to(dot, { opacity: 0, scale: 0.2, duration: 0.16, ease: 'power2.out', overwrite: 'auto' });
+      } else if (nextMode === 'pointer') {
+        labelText.textContent = '';
+        ringBaseScaleRef.current = 1.4;
+        gsap.to(ringWrap, { opacity: visibleRef.current ? 1 : 0, duration: 0.18, overwrite: 'auto' });
+        gsap.to(ringVisual, {
+          scale: 1.4,
+          borderColor: 'rgba(255, 138, 0, 0.95)',
+          backgroundColor: 'rgba(255, 138, 0, 0.12)',
+          duration: 0.2,
+          ease: 'power3.out',
+          overwrite: 'auto',
+        });
+        gsap.to(labelText, { opacity: 0, duration: 0.12, overwrite: 'auto' });
         gsap.to(dot, {
           opacity: visibleRef.current ? 1 : 0,
           scale: 0.65,
-          duration: 0.2,
+          duration: 0.18,
           ease: 'power2.out',
           overwrite: 'auto',
         });
       } else {
         labelText.textContent = '';
         ringBaseScaleRef.current = 1;
-        gsap.to(ring, {
+        gsap.to(ringWrap, { opacity: visibleRef.current ? 0.9 : 0, duration: 0.18, overwrite: 'auto' });
+        gsap.to(ringVisual, {
           scale: 1,
-          opacity: visibleRef.current ? 0.9 : 0,
           borderColor: 'rgba(255, 138, 0, 0.65)',
           backgroundColor: 'rgba(255, 138, 0, 0)',
-          duration: 0.24,
+          duration: 0.22,
           ease: 'power3.out',
           overwrite: 'auto',
         });
-        gsap.to(labelWrap, { opacity: 0, duration: 0.15, overwrite: 'auto' });
+        gsap.to(labelText, { opacity: 0, duration: 0.12, overwrite: 'auto' });
         gsap.to(dot, {
           opacity: visibleRef.current ? 1 : 0,
           scale: 1,
-          duration: 0.2,
+          duration: 0.18,
           ease: 'power2.out',
           overwrite: 'auto',
         });
@@ -171,17 +160,12 @@ export default function CinematicCursor({ hideNativeCursor = true }: CinematicCu
       moveDotY(clientY);
       moveRingX(clientX);
       moveRingY(clientY);
-      moveLabelX(clientX);
-      moveLabelY(clientY);
-      moveGlowX(clientX);
-      moveGlowY(clientY);
 
       if (!visibleRef.current) {
         visibleRef.current = true;
-        gsap.to(glow, { opacity: 1, duration: 0.3, ease: 'power2.out' });
         if (modeRef.current !== 'text') {
-          gsap.to(ring, { opacity: 0.9, duration: 0.22, ease: 'power2.out' });
-          gsap.to(dot, { opacity: modeRef.current === 'view' || modeRef.current === 'drag' ? 0 : 1, duration: 0.18 });
+          gsap.to(ringWrap, { opacity: 0.9, duration: 0.2, ease: 'power2.out' });
+          gsap.to(dot, { opacity: modeRef.current === 'view' || modeRef.current === 'drag' ? 0 : 1, duration: 0.16 });
         }
       }
 
@@ -193,7 +177,7 @@ export default function CinematicCursor({ hideNativeCursor = true }: CinematicCu
 
     const onPointerDown = (event: PointerEvent) => {
       if (modeRef.current === 'text') return;
-      gsap.to(ring, {
+      gsap.to(ringVisual, {
         scale: ringBaseScaleRef.current * 0.84,
         duration: 0.12,
         ease: 'power2.out',
@@ -205,21 +189,21 @@ export default function CinematicCursor({ hideNativeCursor = true }: CinematicCu
       gsap.fromTo(
         ripple,
         { x: event.clientX, y: event.clientY, scale: 0.4, opacity: 0.65 },
-        { scale: 2.2, opacity: 0, duration: 0.48, ease: 'expo.out' },
+        { scale: 2.1, opacity: 0, duration: 0.42, ease: 'expo.out' },
       );
     };
 
     const onPointerUp = () => {
       if (modeRef.current === 'text') return;
-      gsap.to(ring, {
+      gsap.to(ringVisual, {
         scale: ringBaseScaleRef.current,
-        duration: 0.26,
+        duration: 0.22,
         ease: 'power3.out',
         overwrite: 'auto',
       });
       gsap.to(dot, {
         scale: modeRef.current === 'pointer' ? 0.65 : modeRef.current === 'default' ? 1 : 0.2,
-        duration: 0.2,
+        duration: 0.18,
         ease: 'power2.out',
         overwrite: 'auto',
       });
@@ -228,7 +212,7 @@ export default function CinematicCursor({ hideNativeCursor = true }: CinematicCu
     const onMouseLeave = () => {
       visibleRef.current = false;
       lastTargetRef.current = null;
-      gsap.to([glow, ring, labelWrap, dot], { opacity: 0, duration: 0.22, ease: 'power2.out' });
+      gsap.to([ringWrap, dot], { opacity: 0, duration: 0.2, ease: 'power2.out' });
     };
 
     window.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -241,7 +225,7 @@ export default function CinematicCursor({ hideNativeCursor = true }: CinematicCu
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
       document.documentElement.removeEventListener('mouseleave', onMouseLeave);
-      gsap.killTweensOf([glow, ring, labelWrap, dot, ripple]);
+      gsap.killTweensOf([ringWrap, ringVisual, labelText, dot, ripple]);
     };
   }, [enabled]);
 
@@ -249,35 +233,24 @@ export default function CinematicCursor({ hideNativeCursor = true }: CinematicCu
 
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[9999] overflow-hidden">
-      {/* Soft warm spotlight aura trailing gently behind the cursor */}
-      <div
-        ref={glowRef}
-        className="fixed left-0 top-0 h-[190px] w-[190px] rounded-full will-change-transform"
-        style={{
-          background: 'radial-gradient(circle, rgba(255, 138, 0, 0.085) 0%, rgba(255, 138, 0, 0.02) 45%, transparent 72%)',
-        }}
-      />
-
       {/* Click shutter ripple */}
       <div
         ref={rippleRef}
         className="fixed left-0 top-0 h-10 w-10 rounded-full border border-brand/80 will-change-transform"
       />
 
-      {/* Trailing inertia viewfinder ring (GPU scale only — no backdrop-blur or layout width/height) */}
+      {/* Combined trailing viewfinder ring + centered crisp label (single moving GPU layer) */}
       <div
-        ref={ringRef}
-        className="fixed left-0 top-0 h-9 w-9 rounded-full border border-brand/65 will-change-transform"
-      />
-
-      {/* Unscaled crisp label centered inside the morphed viewfinder ring */}
-      <div
-        ref={labelWrapRef}
-        className="fixed left-0 top-0 flex items-center justify-center will-change-transform"
+        ref={ringWrapRef}
+        className="fixed left-0 top-0 flex h-9 w-9 items-center justify-center will-change-transform"
       >
+        <div
+          ref={ringVisualRef}
+          className="absolute inset-0 rounded-full border border-brand/65 will-change-transform"
+        />
         <span
           ref={labelTextRef}
-          className="font-mono text-[9px] font-semibold uppercase tracking-[0.22em] text-brand select-none"
+          className="relative z-10 font-mono text-[9px] font-semibold uppercase tracking-[0.22em] text-brand select-none"
         />
       </div>
 
@@ -285,7 +258,6 @@ export default function CinematicCursor({ hideNativeCursor = true }: CinematicCu
       <div
         ref={dotRef}
         className="fixed left-0 top-0 h-2 w-2 rounded-full bg-brand will-change-transform"
-        style={{ boxShadow: '0 0 10px rgba(255, 138, 0, 0.85)' }}
       />
     </div>
   );
