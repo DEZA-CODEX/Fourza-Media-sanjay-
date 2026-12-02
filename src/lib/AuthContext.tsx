@@ -1,7 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { isSupabaseAuthConfigured, supabase } from './supabaseClient';
 
 export const PRIMARY_ADMIN_EMAIL = 'sanjayraga1610vino@gmail.com';
+
+export type StaffRole = 'super_admin' | 'editor' | null;
 
 export type VerifiedClaims = {
   sub: string;
@@ -16,6 +18,9 @@ type AuthState = {
   claims: VerifiedClaims | null;
   userId: string | null;
   userEmail: string | null;
+  role: StaffRole;
+  isSuperAdmin: boolean;
+  isEditor: boolean;
   isAdmin: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   resetPassword: (email: string) => Promise<{ error: string | null }>;
@@ -28,14 +33,14 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(isSupabaseAuthConfigured);
   const [claims, setClaims] = useState<VerifiedClaims | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [role, setRole] = useState<StaffRole>(null);
 
-  const loadClaimsAndRole = useCallback(async () => {
+  const loadClaimsAndRole = useCallback(async (): Promise<StaffRole> => {
     if (!supabase) {
       setClaims(null);
-      setIsAdmin(false);
+      setRole(null);
       setLoading(false);
-      return;
+      return null;
     }
 
     try {
@@ -45,29 +50,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (!verified) {
         setClaims(null);
-        setIsAdmin(false);
-        return;
+        setRole(null);
+        return null;
       }
 
       setClaims(verified);
 
       const verifiedEmail = typeof verified.email === 'string' ? verified.email.trim().toLowerCase() : '';
-      if (verifiedEmail !== PRIMARY_ADMIN_EMAIL) {
-        setIsAdmin(false);
-        return;
+
+      // 1. Check Super Admin table (strictly locked to PRIMARY_ADMIN_EMAIL)
+      if (verifiedEmail === PRIMARY_ADMIN_EMAIL) {
+        const { data: adminRow, error: adminError } = await supabase
+          .from('fourza_admin_users')
+          .select('user_id')
+          .eq('user_id', verified.sub)
+          .maybeSingle();
+
+        if (!adminError && adminRow?.user_id) {
+          setRole('super_admin');
+          return 'super_admin';
+        }
       }
 
-      // Verify admin authorization via RLS-protected public.fourza_admin_users (never user_metadata).
-      const { data: adminRow, error: adminError } = await supabase
-        .from('fourza_admin_users')
-        .select('user_id')
+      // 2. Check active Content Editor table (accounts created by Super Admin)
+      const { data: editorRow, error: editorError } = await supabase
+        .from('fourza_content_editors')
+        .select('user_id, active')
         .eq('user_id', verified.sub)
+        .eq('active', true)
         .maybeSingle();
 
-      setIsAdmin(!adminError && Boolean(adminRow?.user_id));
+      if (!editorError && editorRow?.user_id && editorRow.active === true) {
+        setRole('editor');
+        return 'editor';
+      }
+
+      setRole(null);
+      return null;
     } catch {
       setClaims(null);
-      setIsAdmin(false);
+      setRole(null);
+      return null;
     } finally {
       setLoading(false);
     }
@@ -102,15 +125,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (email: string, password: string) => {
       if (!supabase) return { error: 'Supabase Auth is not configured.' };
       const normalizedEmail = email.trim().toLowerCase();
-      if (normalizedEmail !== PRIMARY_ADMIN_EMAIL) {
-        return { error: 'Access is restricted to the authorized Fourza Media admin email only.' };
+      if (!normalizedEmail) {
+        return { error: 'Enter your email address.' };
       }
       const { error } = await supabase.auth.signInWithPassword({
         email: normalizedEmail,
         password,
       });
       if (error) return { error: error.message };
-      await loadClaimsAndRole();
+
+      const verifiedRole = await loadClaimsAndRole();
+      if (!verifiedRole) {
+        await supabase.auth.signOut();
+        setClaims(null);
+        setRole(null);
+        return {
+          error:
+            'This account is not active for Fourza Media studio access. Ask the Super Admin to create or enable your Content Editor login.',
+        };
+      }
       return { error: null };
     },
     [loadClaimsAndRole],
@@ -120,7 +153,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!supabase) return { error: 'Supabase Auth is not configured.' };
     const normalizedEmail = email.trim().toLowerCase();
     if (normalizedEmail !== PRIMARY_ADMIN_EMAIL) {
-      return { error: 'Password reset emails can only be sent to the authorized admin email.' };
+      return {
+        error:
+          'Self-service password reset is only for Super Admin. For Content Editor logins, ask the Super Admin to reset your password in the Admin panel.',
+      };
     }
     const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
       redirectTo: `${window.location.origin}/login`,
@@ -133,31 +169,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await supabase.auth.signOut();
     }
     setClaims(null);
-    setIsAdmin(false);
+    setRole(null);
   }, []);
 
-  return (
-    <AuthContext.Provider
-      value={{
-        configured: isSupabaseAuthConfigured,
-        loading,
-        claims,
-        userId: claims?.sub ?? null,
-        userEmail: typeof claims?.email === 'string' ? claims.email : null,
-        isAdmin,
-        signIn,
-        resetPassword,
-        signOut,
-        refreshAuth: loadClaimsAndRole,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const refreshAuth = useCallback(async () => {
+    await loadClaimsAndRole();
+  }, [loadClaimsAndRole]);
+
+  const isSuperAdmin = role === 'super_admin';
+  const isEditor = role === 'editor';
+  const isAdmin = isSuperAdmin || isEditor;
+
+  const value = useMemo<AuthState>(
+    () => ({
+      configured: isSupabaseAuthConfigured,
+      loading,
+      claims,
+      userId: claims?.sub ?? null,
+      userEmail: typeof claims?.email === 'string' ? claims.email : null,
+      role,
+      isSuperAdmin,
+      isEditor,
+      isAdmin,
+      signIn,
+      resetPassword,
+      signOut,
+      refreshAuth,
+    }),
+    [claims, isAdmin, isEditor, isSuperAdmin, loading, refreshAuth, resetPassword, role, signIn, signOut],
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthState {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>.');
+  if (!ctx) {
+    throw new Error('useAuth must be used inside <AuthProvider>.');
+  }
   return ctx;
 }

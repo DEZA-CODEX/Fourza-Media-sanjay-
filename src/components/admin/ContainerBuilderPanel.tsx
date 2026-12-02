@@ -30,6 +30,7 @@ import { ImageDropZone, ImageUploadButton } from './ImageUploadButton';
 type ContainerBuilderPanelProps = {
   containers: CustomContainer[];
   onChange: (next: CustomContainer[]) => void;
+  canManageFounders?: boolean;
 };
 
 const inputCls =
@@ -107,8 +108,18 @@ function makePresetContainer(layout: CustomContainerLayout): CustomContainer {
   };
 }
 
-export default function ContainerBuilderPanel({ containers, onChange }: ContainerBuilderPanelProps) {
-  const [expandedId, setExpandedId] = useState<string | null>(containers[0]?.id ?? null);
+export default function ContainerBuilderPanel({
+  containers,
+  onChange,
+  canManageFounders = true,
+}: ContainerBuilderPanelProps) {
+  const visibleContainers = canManageFounders
+    ? containers
+    : containers.filter((c) => c.placement !== 'founders-bottom');
+  const availablePlacements = canManageFounders
+    ? CONTAINER_PLACEMENTS
+    : CONTAINER_PLACEMENTS.filter((p) => p.value !== 'founders-bottom');
+  const [expandedId, setExpandedId] = useState<string | null>(visibleContainers[0]?.id ?? null);
   const [uploadNotice, setUploadNotice] = useState('');
   const [uploadError, setUploadError] = useState('');
 
@@ -247,7 +258,7 @@ export default function ContainerBuilderPanel({ containers, onChange }: Containe
         </div>
       )}
 
-      {containers.length === 0 ? (
+      {visibleContainers.length === 0 ? (
         <div className="border border-dashed border-white/15 bg-white/[0.015] px-6 py-16 text-center">
           <p className="font-display text-xl font-bold uppercase text-white/80">No extra containers yet</p>
           <p className="mx-auto mt-2 max-w-md text-xs leading-6 text-white/45">
@@ -256,7 +267,7 @@ export default function ContainerBuilderPanel({ containers, onChange }: Containe
         </div>
       ) : (
         <div className="space-y-4">
-          {containers.map((container, idx) => {
+          {visibleContainers.map((container, idx) => {
             const isExpanded = expandedId === container.id;
             const placementLabel =
               CONTAINER_PLACEMENTS.find((p) => p.value === container.placement)?.label ?? container.placement;
@@ -387,7 +398,7 @@ export default function ContainerBuilderPanel({ containers, onChange }: Containe
                           }
                           className={inputCls}
                         >
-                          {CONTAINER_PLACEMENTS.map((opt) => (
+                          {availablePlacements.map((opt) => (
                             <option key={opt.value} value={opt.value} className="bg-zinc-950">
                               {opt.label}
                             </option>

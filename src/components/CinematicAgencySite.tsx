@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Instagram, Mail, M
 import { handleDriveImageError } from '../data/driveMedia';
 import { defaultSiteContent, type ClientLogoItem, type HeroSlideItem, type SiteContent } from '../data/siteContent';
 import type { Service } from '../data/services';
-import { defaultContact } from '../data/contact';
+import { defaultContact, fetchContactInfo } from '../data/contact';
 import { gsap, prefersReducedMotion, ScrollTrigger } from '../lib/gsap';
 import { supabase } from '../lib/supabaseClient';
 import CameraBurstGallery from './CameraBurstGallery';
@@ -20,18 +20,23 @@ function ClientsMarqueeSection({ logos }: { logos: ClientLogoItem[] }) {
   useEffect(() => {
     if (logos.length === 0 || prefersReducedMotion()) return;
     const ctx = gsap.context(() => {
-      gsap.from('[data-gsap="clients-header"]', {
-        y: 28,
-        opacity: 0,
-        duration: 0.75,
-        stagger: 0.1,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: 'top 85%',
-          once: true,
+      gsap.fromTo(
+        '[data-gsap="clients-header"]',
+        { y: 28, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.75,
+          stagger: 0.1,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 85%',
+            once: true,
+          },
         },
-      });
+      );
 
       if (trackRef.current) {
         const marquee = gsap.to(trackRef.current, {
@@ -61,8 +66,8 @@ function ClientsMarqueeSection({ logos }: { logos: ClientLogoItem[] }) {
     };
   }, [logos.length]);
 
+  const repeatedLogos = useMemo(() => [...logos, ...logos], [logos]);
   if (logos.length === 0) return null;
-  const repeatedLogos = [...logos, ...logos];
 
   return (
     <section
@@ -461,47 +466,52 @@ function ContactSection({ services }: { services: Service[] }) {
   const [contact, setContact] = useState(defaultContact);
 
   useEffect(() => {
-    fetch('/api/contact')
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (data) {
-          setContact((prev) => ({
-            ...prev,
-            email: data.email || prev.email,
-            phones: Array.isArray(data.phones) && data.phones.length > 0 ? data.phones : prev.phones,
-          }));
-        }
-      })
-      .catch(() => {});
+    let active = true;
+    fetchContactInfo().then((info) => {
+      if (active) setContact(info);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
     if (prefersReducedMotion() || !sectionRef.current) return;
     const ctx = gsap.context(() => {
-      gsap.from('[data-gsap="contact-left"]', {
-        y: 32,
-        opacity: 0,
-        duration: 0.8,
-        stagger: 0.08,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: 'top 82%',
-          once: true,
+      gsap.fromTo(
+        '[data-gsap="contact-left"]',
+        { y: 32, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.8,
+          stagger: 0.08,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 82%',
+            once: true,
+          },
         },
-      });
-      gsap.from('[data-gsap="contact-form"]', {
-        y: 36,
-        opacity: 0,
-        duration: 0.85,
-        delay: 0.12,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: sectionRef.current,
-          start: 'top 82%',
-          once: true,
+      );
+      gsap.fromTo(
+        '[data-gsap="contact-form"]',
+        { y: 36, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.85,
+          delay: 0.12,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 82%',
+            once: true,
+          },
         },
-      });
+      );
     }, sectionRef);
     return () => ctx.revert();
   }, []);
@@ -768,42 +778,56 @@ export default function CinematicAgencySite({ content = defaultSiteContent }: { 
   const aboutRef = useRef<HTMLElement | null>(null);
   const ctaRef = useRef<HTMLElement | null>(null);
 
-  const featured = featuredSlugs
-    .map((slug) => content.services.find((service) => service.slug === slug))
-    .filter((service): service is Service => service !== undefined);
-  const carouselItems = featured.length > 0 ? featured : content.services.slice(0, 6);
-  const homeGalleryFrames = content.galleryItems.slice(0, 8);
+  const carouselItems = useMemo(() => {
+    const bySlug = new Map(content.services.map((service) => [service.slug, service]));
+    const featured = featuredSlugs
+      .map((slug) => bySlug.get(slug))
+      .filter((service): service is Service => service !== undefined);
+    return featured.length > 0 ? featured : content.services.slice(0, 6);
+  }, [content.services]);
+
+  const homeGalleryFrames = useMemo(() => content.galleryItems.slice(0, 8), [content.galleryItems]);
 
   useEffect(() => {
     if (prefersReducedMotion() || !pageRef.current) return;
     const ctx = gsap.context(() => {
       // Hero editorial intro band + stat counters
       if (introRef.current) {
-        gsap.from('[data-gsap="hero-copy"]', {
-          y: 36,
-          opacity: 0,
-          duration: 0.85,
-          stagger: 0.1,
-          ease: 'power4.out',
-          scrollTrigger: {
-            trigger: introRef.current,
-            start: 'top 84%',
-            once: true,
+        gsap.fromTo(
+          '[data-gsap="hero-copy"]',
+          { y: 36, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.85,
+            stagger: 0.1,
+            ease: 'power4.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: introRef.current,
+              start: 'top 84%',
+              once: true,
+            },
           },
-        });
+        );
 
-        gsap.from('[data-gsap="hero-stat"]', {
-          y: 26,
-          opacity: 0,
-          duration: 0.7,
-          stagger: 0.09,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: introRef.current,
-            start: 'top 82%',
-            once: true,
+        gsap.fromTo(
+          '[data-gsap="hero-stat"]',
+          { y: 26, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.7,
+            stagger: 0.09,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: introRef.current,
+              start: 'top 82%',
+              once: true,
+            },
           },
-        });
+        );
 
         // Animate numeric KPI values (400+, 25+)
         introRef.current.querySelectorAll<HTMLElement>('[data-gsap-count]').forEach((el) => {
@@ -830,34 +854,44 @@ export default function CinematicAgencySite({ content = defaultSiteContent }: { 
 
       // About section staggered reveal
       if (aboutRef.current) {
-        gsap.from('[data-gsap="about-reveal"]', {
-          y: 34,
-          opacity: 0,
-          duration: 0.85,
-          stagger: 0.12,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: aboutRef.current,
-            start: 'top 82%',
-            once: true,
+        gsap.fromTo(
+          '[data-gsap="about-reveal"]',
+          { y: 34, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.85,
+            stagger: 0.12,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: aboutRef.current,
+              start: 'top 82%',
+              once: true,
+            },
           },
-        });
+        );
       }
 
       // Pre-contact CTA reveal
       if (ctaRef.current) {
-        gsap.from('[data-gsap="cta-reveal"]', {
-          y: 32,
-          opacity: 0,
-          duration: 0.8,
-          stagger: 0.1,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: ctaRef.current,
-            start: 'top 84%',
-            once: true,
+        gsap.fromTo(
+          '[data-gsap="cta-reveal"]',
+          { y: 32, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.8,
+            stagger: 0.1,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: ctaRef.current,
+              start: 'top 84%',
+              once: true,
+            },
           },
-        });
+        );
       }
     }, pageRef);
 
@@ -953,6 +987,15 @@ export default function CinematicAgencySite({ content = defaultSiteContent }: { 
                 className="mt-8 border-l border-brand pl-5 text-[10px] uppercase leading-6 tracking-[0.15em] text-white/50"
               >
                 Rathinam Group of Institutions · Naga Rathinam College · Sagar International School
+              </div>
+              <div data-gsap="about-reveal" className="mt-8">
+                <a
+                  href="/founders"
+                  className="group inline-flex items-center gap-2.5 border-b border-brand/65 pb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/85 transition-colors hover:text-brand"
+                >
+                  Meet the Founders
+                  <ArrowUpRight className="h-4 w-4 text-brand transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </a>
               </div>
             </div>
           </div>

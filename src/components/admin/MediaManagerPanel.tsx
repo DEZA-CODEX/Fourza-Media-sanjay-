@@ -1,7 +1,18 @@
 import { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, CheckCircle2, ImagePlus, Images, Layers, Plus, Sparkles, Star, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CheckCircle2, ChevronDown, ChevronUp, ImagePlus, Images, Layers, Plus, Sparkles, Star, Trash2, Users, X } from 'lucide-react';
 import { handleDriveImageError, normalizeImageInput } from '../../data/driveMedia';
-import type { ClientLogoItem, HeroSlideItem, SiteContent } from '../../data/siteContent';
+import {
+  formatFounderRoles,
+  FOUNDER_ROLE_PRESETS,
+  FOUNDER_SKILL_ICONS,
+  getFounderRoles,
+  getFounderSkills,
+  type ClientLogoItem,
+  type FounderItem,
+  type FounderSkill,
+  type HeroSlideItem,
+  type SiteContent,
+} from '../../data/siteContent';
 import type { GalleryItem } from '../../data/gallery';
 import type { Service } from '../../data/services';
 import type { UploadedMediaFile } from '../../lib/mediaUpload';
@@ -11,9 +22,10 @@ import { ImageDropZone, ImageUploadButton } from './ImageUploadButton';
 type MediaManagerPanelProps = {
   content: SiteContent;
   onChange: (next: SiteContent) => void;
+  canManageFounders?: boolean;
 };
 
-type SubTab = 'hero' | 'gallery' | 'services' | 'clients';
+type SubTab = 'hero' | 'gallery' | 'services' | 'clients' | 'founders';
 
 const inputCls =
   'w-full border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white outline-none transition-colors placeholder:text-white/25 focus:border-brand';
@@ -28,7 +40,11 @@ function moveItem<T>(list: T[], index: number, delta: -1 | 1): T[] {
   return copy;
 }
 
-export default function MediaManagerPanel({ content, onChange }: MediaManagerPanelProps) {
+export default function MediaManagerPanel({
+  content,
+  onChange,
+  canManageFounders = true,
+}: MediaManagerPanelProps) {
   const [subTab, setSubTab] = useState<SubTab>('gallery');
 
   // Gallery filter + quick-add state
@@ -52,6 +68,20 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
   // Client logos quick-add state
   const [newClientUrl, setNewClientUrl] = useState('');
   const [newClientAlt, setNewClientAlt] = useState('');
+
+  // Founders quick-add state
+  const [newFounderName, setNewFounderName] = useState('');
+  const [newFounderRole, setNewFounderRole] = useState('');
+  const [newFounderRoles, setNewFounderRoles] = useState<string[]>([]);
+  const [newFounderBio, setNewFounderBio] = useState('');
+  const [newFounderImg, setNewFounderImg] = useState('');
+  const [newFounderStandingImg, setNewFounderStandingImg] = useState('');
+  const [newFounderPos, setNewFounderPos] = useState('center 25%');
+  const [newFounderInstagram, setNewFounderInstagram] = useState('');
+  const [newFounderLinkedin, setNewFounderLinkedin] = useState('');
+  const [newFounderEmail, setNewFounderEmail] = useState('');
+  const [roleDrafts, setRoleDrafts] = useState<Record<string, string>>({});
+  const [expandedSkillsFounderId, setExpandedSkillsFounderId] = useState<string | null>(null);
 
   // Upload feedback state
   const [uploadNotice, setUploadNotice] = useState('');
@@ -91,6 +121,93 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
   const updateGallery = (items: GalleryItem[]) => onChange({ ...content, galleryItems: items });
   const updateServices = (services: Service[]) => onChange({ ...content, services });
   const updateClients = (clientLogos: ClientLogoItem[]) => onChange({ ...content, clientLogos });
+  const updateFounders = (founders: FounderItem[]) => onChange({ ...content, founders });
+
+  const addNewFounderRoleChip = (rawRole?: string) => {
+    const label = (rawRole ?? newFounderRole).trim();
+    if (!label) return;
+    if (!newFounderRoles.some((r) => r.toLowerCase() === label.toLowerCase())) {
+      setNewFounderRoles((prev) => [...prev, label]);
+    }
+    if (!rawRole) setNewFounderRole('');
+  };
+
+  const addFounder = () => {
+    if (!newFounderName.trim()) return;
+    const image = newFounderImg.trim() ? normalizeImageInput(newFounderImg, 1200) : '';
+    const standingImage = newFounderStandingImg.trim() ? normalizeImageInput(newFounderStandingImg, 1600) : '';
+    const combinedRoles = [...newFounderRoles];
+    if (
+      newFounderRole.trim() &&
+      !combinedRoles.some((r) => r.toLowerCase() === newFounderRole.trim().toLowerCase())
+    ) {
+      combinedRoles.push(newFounderRole.trim());
+    }
+    const finalRoles = combinedRoles.length > 0 ? combinedRoles : ['Co-Founder'];
+    updateFounders([
+      ...content.founders,
+      {
+        id: `founder-${Date.now()}`,
+        name: newFounderName.trim(),
+        role: formatFounderRoles(finalRoles),
+        roles: finalRoles,
+        bio: newFounderBio.trim() || 'Leadership & creative direction at Fourza Media Private Limited.',
+        image,
+        imagePosition: newFounderPos.trim() || 'center 12%',
+        standingImage,
+        standingImagePosition: 'center bottom',
+        ...(newFounderInstagram.trim() ? { instagram: newFounderInstagram.trim() } : {}),
+        ...(newFounderLinkedin.trim() ? { linkedin: newFounderLinkedin.trim() } : {}),
+        ...(newFounderEmail.trim() ? { email: newFounderEmail.trim() } : {}),
+      },
+    ]);
+    setNewFounderName('');
+    setNewFounderRole('');
+    setNewFounderRoles([]);
+    setNewFounderBio('');
+    setNewFounderImg('');
+    setNewFounderStandingImg('');
+    setNewFounderPos('center 25%');
+    setNewFounderInstagram('');
+    setNewFounderLinkedin('');
+    setNewFounderEmail('');
+  };
+
+  const updateFounderRoles = (founderIdx: number, nextRoles: string[]) => {
+    const cleaned = nextRoles.map((r) => r.trim());
+    const nonEmpty = cleaned.filter(Boolean);
+    updateFounders(
+      content.founders.map((row, i) =>
+        i === founderIdx
+          ? {
+              ...row,
+              roles: cleaned,
+              role: formatFounderRoles(nonEmpty),
+            }
+          : row,
+      ),
+    );
+  };
+
+  const appendFounderRole = (founderIdx: number, founderId: string, rawRole?: string) => {
+    const candidate = (rawRole ?? roleDrafts[founderId] ?? '').trim();
+    if (!candidate) return;
+    const founder = content.founders[founderIdx];
+    if (!founder) return;
+    const existing = getFounderRoles(founder);
+    if (existing.some((r) => r.toLowerCase() === candidate.toLowerCase())) {
+      if (!rawRole) setRoleDrafts((prev) => ({ ...prev, [founderId]: '' }));
+      return;
+    }
+    updateFounderRoles(founderIdx, [...existing, candidate]);
+    if (!rawRole) setRoleDrafts((prev) => ({ ...prev, [founderId]: '' }));
+  };
+
+  const updateFounderSkills = (founderIdx: number, nextSkills: FounderSkill[]) => {
+    updateFounders(
+      content.founders.map((row, i) => (i === founderIdx ? { ...row, skills: nextSkills } : row)),
+    );
+  };
 
   const addHeroSlide = () => {
     const normalized = normalizeImageInput(newHeroUrl, 3840);
@@ -246,6 +363,7 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
               ['hero', `Hero Slider (${content.heroSlides.length})`, Sparkles],
               ['services', `Portfolio & Services (${content.services.length})`, Layers],
               ['clients', `Client Logos (${content.clientLogos.length})`, Star],
+              ...(canManageFounders ? ([['founders', `Founders (${content.founders.length})`, Users]] as const) : []),
             ] as const
           ).map(([key, label, Icon]) => (
             <button
@@ -1180,6 +1298,727 @@ export default function MediaManagerPanel({ content, onChange }: MediaManagerPan
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* FOUNDERS MANAGER (SUPER ADMIN ONLY) */}
+      {canManageFounders && subTab === 'founders' && (
+        <div className="space-y-6">
+          <div className="border border-white/10 bg-white/[0.03] p-5">
+            <h3 className="flex items-center gap-2 font-display text-lg font-bold uppercase text-white">
+              <Users className="h-4 w-4 text-brand" /> Add Founder / Leader
+            </h3>
+            <div className="mt-4 grid gap-4 md:grid-cols-12">
+              <label className={`${labelCls} md:col-span-4`}>
+                Full Name
+                <input
+                  value={newFounderName}
+                  onChange={(e) => setNewFounderName(e.target.value)}
+                  placeholder="e.g. Arjun Selvam"
+                  className={inputCls}
+                />
+              </label>
+              <div className="grid gap-1.5 md:col-span-4">
+                <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/45">
+                  Role(s) / Designation
+                </span>
+                <div className="flex gap-1.5">
+                  <input
+                    value={newFounderRole}
+                    onChange={(e) => setNewFounderRole(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addNewFounderRoleChip();
+                      }
+                    }}
+                    placeholder="e.g. Co-Founder & CEO"
+                    className={inputCls}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => addNewFounderRoleChip()}
+                    disabled={!newFounderRole.trim()}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 border border-brand/50 bg-brand/15 px-3 py-2 text-[9px] font-bold uppercase tracking-[0.14em] text-brand hover:bg-brand hover:text-black disabled:opacity-40"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add
+                  </button>
+                </div>
+                {newFounderRoles.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {newFounderRoles.map((roleItem, rIdx) => (
+                      <span
+                        key={`${roleItem}-${rIdx}`}
+                        className="inline-flex items-center gap-1 border border-brand/40 bg-brand/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-brand"
+                      >
+                        {roleItem}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNewFounderRoles((prev) => prev.filter((_, i) => i !== rIdx))
+                          }
+                          aria-label={`Remove role ${roleItem}`}
+                          className="cursor-pointer text-brand/80 hover:text-white"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <label className={`${labelCls} md:col-span-4`}>
+                Email (Optional)
+                <input
+                  value={newFounderEmail}
+                  onChange={(e) => setNewFounderEmail(e.target.value)}
+                  placeholder="name@fourzamedia.com"
+                  className={inputCls}
+                />
+              </label>
+              <div className="grid gap-1.5 md:col-span-6">
+                <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/45">
+                  Card Portrait Photo — Upload or Link (Optional)
+                </span>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    value={newFounderImg}
+                    onChange={(e) => setNewFounderImg(e.target.value)}
+                    placeholder="Upload card photo or paste URL"
+                    className={inputCls}
+                  />
+                  <ImageUploadButton
+                    folder="founders"
+                    label="Upload Card"
+                    onUploaded={([uploaded]) => {
+                      if (!uploaded) return;
+                      setNewFounderImg(uploaded.url);
+                      announceUpload('Uploaded card portrait. Fill in details and click "Add Founder".');
+                    }}
+                    onError={reportUploadError}
+                  />
+                </div>
+              </div>
+              <div className="grid gap-1.5 md:col-span-6">
+                <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/45">
+                  Standing Pose Image (Detail Page — PNG cutout works best!)
+                </span>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    value={newFounderStandingImg}
+                    onChange={(e) => setNewFounderStandingImg(e.target.value)}
+                    placeholder="Upload full-body standing photo or paste URL"
+                    className={inputCls}
+                  />
+                  <ImageUploadButton
+                    folder="founders"
+                    label="Upload Standing"
+                    onUploaded={([uploaded]) => {
+                      if (!uploaded) return;
+                      setNewFounderStandingImg(uploaded.url);
+                      announceUpload('Uploaded standing pose image. Click "Add Founder" when ready.');
+                    }}
+                    onError={reportUploadError}
+                  />
+                </div>
+              </div>
+              <label className={`${labelCls} md:col-span-4`}>
+                Focal Position
+                <input
+                  value={newFounderPos}
+                  onChange={(e) => setNewFounderPos(e.target.value)}
+                  placeholder="center 25%"
+                  className={inputCls}
+                />
+              </label>
+              <label className={`${labelCls} md:col-span-4`}>
+                Instagram URL (Optional)
+                <input
+                  value={newFounderInstagram}
+                  onChange={(e) => setNewFounderInstagram(e.target.value)}
+                  placeholder="https://www.instagram.com/..."
+                  className={inputCls}
+                />
+              </label>
+              <label className={`${labelCls} md:col-span-4`}>
+                LinkedIn URL (Optional)
+                <input
+                  value={newFounderLinkedin}
+                  onChange={(e) => setNewFounderLinkedin(e.target.value)}
+                  placeholder="https://www.linkedin.com/in/..."
+                  className={inputCls}
+                />
+              </label>
+              <label className={`${labelCls} md:col-span-9`}>
+                Short Bio
+                <textarea
+                  rows={2}
+                  value={newFounderBio}
+                  onChange={(e) => setNewFounderBio(e.target.value)}
+                  placeholder="Short editorial bio for the Founders page..."
+                  className={inputCls}
+                />
+              </label>
+              <div className="flex items-end md:col-span-3">
+                <button
+                  type="button"
+                  onClick={addFounder}
+                  disabled={!newFounderName.trim()}
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 bg-brand px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.18em] text-black transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Plus className="h-4 w-4" /> Add Founder
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {content.founders.map((founder, idx) => {
+              const previewPortrait = founder.image || founder.standingImage || '';
+              const usingStandingFallback = !founder.image && Boolean(founder.standingImage);
+              const founderRoles = Array.isArray(founder.roles) && founder.roles.length > 0
+                ? founder.roles
+                : getFounderRoles(founder);
+              const roleDraft = roleDrafts[founder.id] ?? '';
+              const unusedPresets = FOUNDER_ROLE_PRESETS.filter(
+                (preset) => !founderRoles.some((r) => r.trim().toLowerCase() === preset.toLowerCase()),
+              );
+
+              return (
+              <div key={founder.id} className="flex flex-col border border-white/10 bg-white/[0.025]">
+                <div
+                  onClick={(e) => {
+                    if (!previewPortrait) return;
+                    const pos = computeFocalPositionFromClick(e);
+                    if (!pos) return;
+                    updateFounders(
+                      content.founders.map((row, i) => (i === idx ? { ...row, imagePosition: pos } : row)),
+                    );
+                  }}
+                  title={previewPortrait ? 'Click anywhere on the portrait to set its card focal point' : undefined}
+                  className={`group relative aspect-[4/5] w-full overflow-hidden bg-zinc-950 ${
+                    previewPortrait ? 'cursor-crosshair' : ''
+                  }`}
+                >
+                  {previewPortrait ? (
+                    <>
+                      <img
+                        src={previewPortrait}
+                        alt={founder.name}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={handleDriveImageError}
+                        style={{ objectPosition: founder.imagePosition || 'center 12%' }}
+                        className="h-full w-full object-cover"
+                      />
+                      <FocalBadge position={founder.imagePosition || 'center 12%'} />
+                    </>
+                  ) : (
+                    <div className="flex h-full flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_50%_40%,rgba(255,138,0,0.14),transparent_65%)] p-6 text-center">
+                      <span className="flex h-16 w-16 items-center justify-center rounded-full border border-brand/40 bg-black/70 font-display text-2xl font-bold uppercase text-brand">
+                        {founder.name
+                          .trim()
+                          .split(/\s+/)
+                          .map((p) => p[0] ?? '')
+                          .join('')
+                          .slice(0, 2)
+                          .toUpperCase() || 'FM'}
+                      </span>
+                      <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-white/40">
+                        No photo yet — upload below
+                      </span>
+                    </div>
+                  )}
+                  <span className="pointer-events-none absolute left-2.5 top-2.5 bg-black/75 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.16em] text-brand">
+                    #{idx + 1} · Founder
+                  </span>
+                  {usingStandingFallback && (
+                    <span className="pointer-events-none absolute right-2.5 top-2.5 border border-white/15 bg-black/75 px-2 py-1 font-mono text-[8px] uppercase tracking-[0.14em] text-white/75">
+                      Standing Cutout
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-1 flex-col gap-3 p-4">
+                  <div className="grid gap-1.5">
+                    <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-white/45">
+                      Portrait File or Link
+                    </span>
+                    <div className="flex gap-1.5">
+                      <input
+                        value={founder.image}
+                        onChange={(e) =>
+                          updateFounders(
+                            content.founders.map((row, i) =>
+                              i === idx ? { ...row, image: normalizeImageInput(e.target.value, 1200) } : row,
+                            ),
+                          )
+                        }
+                        placeholder="Upload or paste image URL..."
+                        className={inputCls}
+                      />
+                      <ImageUploadButton
+                        folder="founders"
+                        variant="compact"
+                        label={founder.image ? 'Replace' : 'Upload'}
+                        onUploaded={([uploaded]) => {
+                          if (!uploaded) return;
+                          updateFounders(
+                            content.founders.map((row, i) =>
+                              i === idx ? { ...row, image: uploaded.url } : row,
+                            ),
+                          );
+                          announceUpload(
+                            `Uploaded portrait for ${founder.name}. Click "Save & Publish" above to make live.`,
+                          );
+                        }}
+                        onError={reportUploadError}
+                      />
+                    </div>
+                  </div>
+
+                  <FocalPositionControl
+                    compact
+                    value={founder.imagePosition}
+                    onChange={(imagePosition) =>
+                      updateFounders(
+                        content.founders.map((row, i) => (i === idx ? { ...row, imagePosition } : row)),
+                      )
+                    }
+                  />
+
+                  {/* Standing Pose Image for Detail Page (Orbital Skills Showcase) */}
+                  <div className="space-y-2 border-y border-white/10 py-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-brand">
+                        Standing Pose Image (Detail Page)
+                      </span>
+                      {founder.standingImage && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateFounders(
+                              content.founders.map((row, i) => (i === idx ? { ...row, standingImage: '' } : row)),
+                            )
+                          }
+                          className="cursor-pointer font-mono text-[8px] uppercase tracking-[0.14em] text-red-300/80 hover:text-red-200"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    {founder.standingImage && (
+                      <div
+                        onClick={(e) => {
+                          const pos = computeFocalPositionFromClick(e);
+                          if (!pos) return;
+                          updateFounders(
+                            content.founders.map((row, i) =>
+                              i === idx ? { ...row, standingImagePosition: pos } : row,
+                            ),
+                          );
+                        }}
+                        title="Click anywhere on standing pose preview to set focal point"
+                        className="group relative flex h-44 cursor-crosshair items-end justify-center overflow-hidden border border-brand/30 bg-[radial-gradient(circle_at_50%_70%,rgba(255,148,36,0.16),#060607_70%)] p-2"
+                      >
+                        <img
+                          src={founder.standingImage}
+                          alt={`${founder.name} standing pose`}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={handleDriveImageError}
+                          style={{ objectPosition: founder.standingImagePosition || 'center bottom' }}
+                          className="max-h-full w-full object-contain object-bottom"
+                        />
+                        <FocalBadge position={founder.standingImagePosition || 'center bottom'} />
+                      </div>
+                    )}
+                    <div className="flex gap-1.5">
+                      <input
+                        value={founder.standingImage ?? ''}
+                        onChange={(e) =>
+                          updateFounders(
+                            content.founders.map((row, i) =>
+                              i === idx
+                                ? { ...row, standingImage: normalizeImageInput(e.target.value, 1600) }
+                                : row,
+                            ),
+                          )
+                        }
+                        placeholder="Upload PNG cutout / standing photo..."
+                        className={inputCls}
+                      />
+                      <ImageUploadButton
+                        folder="founders"
+                        variant="compact"
+                        label={founder.standingImage ? 'Replace' : 'Upload'}
+                        onUploaded={([uploaded]) => {
+                          if (!uploaded) return;
+                          updateFounders(
+                            content.founders.map((row, i) =>
+                              i === idx ? { ...row, standingImage: uploaded.url } : row,
+                            ),
+                          );
+                          announceUpload(
+                            `Uploaded standing pose for ${founder.name}. Click "Save & Publish" above to make live.`,
+                          );
+                        }}
+                        onError={reportUploadError}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-2.5">
+                    <label className={labelCls}>
+                      Name
+                      <input
+                        value={founder.name}
+                        onChange={(e) =>
+                          updateFounders(
+                            content.founders.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row)),
+                          )
+                        }
+                        className={inputCls}
+                      />
+                    </label>
+                    {/* Roles / Designations Manager — Edit existing roles & add extra roles */}
+                    <div className="space-y-2 border border-white/10 bg-black/40 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-brand">
+                          Roles / Designations ({founderRoles.filter((r) => r.trim()).length})
+                        </span>
+                        <span className="font-mono text-[8px] uppercase tracking-[0.14em] text-white/40">
+                          Edit or add more
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        {founderRoles.map((roleLabel, rIdx) => (
+                          <div key={`${founder.id}-role-${rIdx}`} className="flex items-center gap-1.5">
+                            <input
+                              value={roleLabel}
+                              onChange={(e) => {
+                                const next = founderRoles.map((r, i) => (i === rIdx ? e.target.value : r));
+                                updateFounders(
+                                  content.founders.map((row, i) =>
+                                    i === idx
+                                      ? {
+                                          ...row,
+                                          roles: next,
+                                          role: formatFounderRoles(next),
+                                        }
+                                      : row,
+                                  ),
+                                );
+                              }}
+                              placeholder={`Role ${rIdx + 1}`}
+                              className={`${inputCls} !py-1.5`}
+                            />
+                            {founderRoles.length > 1 && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={rIdx === 0}
+                                  onClick={() => updateFounderRoles(idx, moveItem(founderRoles, rIdx, -1))}
+                                  aria-label="Move role up"
+                                  className="cursor-pointer border border-white/15 p-1.5 text-white/55 hover:border-brand hover:text-brand disabled:opacity-30"
+                                >
+                                  <ArrowUp className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={rIdx === founderRoles.length - 1}
+                                  onClick={() => updateFounderRoles(idx, moveItem(founderRoles, rIdx, 1))}
+                                  aria-label="Move role down"
+                                  className="cursor-pointer border border-white/15 p-1.5 text-white/55 hover:border-brand hover:text-brand disabled:opacity-30"
+                                >
+                                  <ArrowDown className="h-3 w-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateFounderRoles(
+                                      idx,
+                                      founderRoles.filter((_, i) => i !== rIdx),
+                                    )
+                                  }
+                                  aria-label={`Remove role ${roleLabel}`}
+                                  className="cursor-pointer border border-red-400/25 p-1.5 text-red-300 hover:bg-red-500/15"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Add New Role input */}
+                      <div className="flex gap-1.5 pt-1">
+                        <input
+                          value={roleDraft}
+                          onChange={(e) =>
+                            setRoleDrafts((prev) => ({ ...prev, [founder.id]: e.target.value }))
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              appendFounderRole(idx, founder.id);
+                            }
+                          }}
+                          placeholder="Add another role (e.g. Cinematographer)..."
+                          className={`${inputCls} !py-1.5`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => appendFounderRole(idx, founder.id)}
+                          disabled={!roleDraft.trim()}
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 border border-brand/50 bg-brand/15 px-2.5 py-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-brand transition-colors hover:bg-brand hover:text-black disabled:opacity-35"
+                        >
+                          <Plus className="h-3.5 w-3.5" /> Add Role
+                        </button>
+                      </div>
+
+                      {/* 1-click quick role chips */}
+                      {unusedPresets.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-1">
+                          {unusedPresets.slice(0, 7).map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => appendFounderRole(idx, founder.id, preset)}
+                              className="cursor-pointer border border-white/12 bg-white/[0.03] px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.12em] text-white/60 transition-colors hover:border-brand/60 hover:bg-brand/10 hover:text-brand"
+                            >
+                              + {preset}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <label className={labelCls}>
+                      Bio
+                      <textarea
+                        rows={2}
+                        value={founder.bio}
+                        onChange={(e) =>
+                          updateFounders(
+                            content.founders.map((row, i) => (i === idx ? { ...row, bio: e.target.value } : row)),
+                          )
+                        }
+                        className={inputCls}
+                      />
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className={labelCls}>
+                        Instagram URL
+                        <input
+                          value={founder.instagram ?? ''}
+                          onChange={(e) =>
+                            updateFounders(
+                              content.founders.map((row, i) =>
+                                i === idx ? { ...row, instagram: e.target.value } : row,
+                              ),
+                            )
+                          }
+                          placeholder="https://instagram.com/..."
+                          className={inputCls}
+                        />
+                      </label>
+                      <label className={labelCls}>
+                        LinkedIn URL
+                        <input
+                          value={founder.linkedin ?? ''}
+                          onChange={(e) =>
+                            updateFounders(
+                              content.founders.map((row, i) =>
+                                i === idx ? { ...row, linkedin: e.target.value } : row,
+                              ),
+                            )
+                          }
+                          placeholder="https://linkedin.com/in/..."
+                          className={inputCls}
+                        />
+                      </label>
+                    </div>
+                    <label className={labelCls}>
+                      Email (Optional)
+                      <input
+                        value={founder.email ?? ''}
+                        onChange={(e) =>
+                          updateFounders(
+                            content.founders.map((row, i) => (i === idx ? { ...row, email: e.target.value } : row)),
+                          )
+                        }
+                        placeholder="email@example.com"
+                        className={inputCls}
+                      />
+                    </label>
+                  </div>
+
+                  {/* Expandable Orbiting Skills Editor for Detail Page */}
+                  {(() => {
+                    const founderSkills = getFounderSkills(founder);
+                    const isOpen = expandedSkillsFounderId === founder.id;
+                    return (
+                      <div className="border-t border-white/10 pt-3">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedSkillsFounderId(isOpen ? null : founder.id)}
+                          className="flex w-full cursor-pointer items-center justify-between border border-brand/30 bg-brand/[0.06] px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-brand transition-colors hover:bg-brand/15"
+                        >
+                          <span className="inline-flex items-center gap-1.5">
+                            <Sparkles className="h-3.5 w-3.5" /> Orbiting Skills ({founderSkills.length})
+                          </span>
+                          {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                        </button>
+
+                        {isOpen && (
+                          <div className="mt-3 space-y-2.5">
+                            {founderSkills.map((skill, sIdx) => (
+                              <div key={skill.id} className="space-y-2 border border-white/10 bg-black/60 p-2.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-brand">
+                                    Skill {sIdx + 1}
+                                  </span>
+                                  <div className="flex gap-1">
+                                    <button
+                                      type="button"
+                                      disabled={sIdx === 0}
+                                      onClick={() => updateFounderSkills(idx, moveItem(founderSkills, sIdx, -1))}
+                                      className="cursor-pointer border border-white/15 p-1 text-white/60 hover:border-brand hover:text-brand disabled:opacity-30"
+                                    >
+                                      <ArrowUp className="h-3 w-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={sIdx === founderSkills.length - 1}
+                                      onClick={() => updateFounderSkills(idx, moveItem(founderSkills, sIdx, 1))}
+                                      className="cursor-pointer border border-white/15 p-1 text-white/60 hover:border-brand hover:text-brand disabled:opacity-30"
+                                    >
+                                      <ArrowDown className="h-3 w-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={founderSkills.length <= 1}
+                                      onClick={() =>
+                                        updateFounderSkills(
+                                          idx,
+                                          founderSkills.filter((_, i) => i !== sIdx),
+                                        )
+                                      }
+                                      className="cursor-pointer border border-red-400/25 p-1 text-red-300 hover:bg-red-500/15 disabled:opacity-30"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                    </button>
+                                  </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  <input
+                                    value={skill.title}
+                                    onChange={(e) =>
+                                      updateFounderSkills(
+                                        idx,
+                                        founderSkills.map((s, i) =>
+                                          i === sIdx ? { ...s, title: e.target.value } : s,
+                                        ),
+                                      )
+                                    }
+                                    placeholder="Skill title"
+                                    className={`${inputCls} !py-1.5`}
+                                  />
+                                  <select
+                                    value={skill.icon}
+                                    onChange={(e) =>
+                                      updateFounderSkills(
+                                        idx,
+                                        founderSkills.map((s, i) =>
+                                          i === sIdx ? { ...s, icon: e.target.value } : s,
+                                        ),
+                                      )
+                                    }
+                                    className={`${inputCls} !py-1.5`}
+                                  >
+                                    {FOUNDER_SKILL_ICONS.map((opt) => (
+                                      <option key={opt.value} value={opt.value} className="bg-zinc-950">
+                                        {opt.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                                <textarea
+                                  rows={2}
+                                  value={skill.description}
+                                  onChange={(e) =>
+                                    updateFounderSkills(
+                                      idx,
+                                      founderSkills.map((s, i) =>
+                                        i === sIdx ? { ...s, description: e.target.value } : s,
+                                      ),
+                                    )
+                                  }
+                                  placeholder="Short description shown when this skill comes into focus..."
+                                  className={`${inputCls} !py-1.5`}
+                                />
+                              </div>
+                            ))}
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateFounderSkills(idx, [
+                                  ...founderSkills,
+                                  {
+                                    id: `skill-${Date.now()}`,
+                                    title: `Skill ${founderSkills.length + 1}`,
+                                    description: 'Describe this core capability and impact.',
+                                    icon: 'sparkles',
+                                  },
+                                ])
+                              }
+                              className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 border border-dashed border-brand/50 py-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-brand hover:bg-brand/10"
+                            >
+                              <Plus className="h-3.5 w-3.5" /> Add Skill
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  <div className="mt-auto flex items-center justify-between border-t border-white/10 pt-3">
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => updateFounders(moveItem(content.founders, idx, -1))}
+                        disabled={idx === 0}
+                        aria-label="Move earlier"
+                        className="cursor-pointer border border-white/15 p-1.5 text-white/60 hover:border-brand hover:text-brand disabled:opacity-30"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateFounders(moveItem(content.founders, idx, 1))}
+                        disabled={idx === content.founders.length - 1}
+                        aria-label="Move later"
+                        className="cursor-pointer border border-white/15 p-1.5 text-white/60 hover:border-brand hover:text-brand disabled:opacity-30"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => updateFounders(content.founders.filter((_, i) => i !== idx))}
+                      className="inline-flex cursor-pointer items-center gap-1.5 border border-red-400/25 px-2.5 py-1.5 text-[9px] uppercase tracking-[0.14em] text-red-300 hover:bg-red-500/15"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Remove
+                    </button>
+                  </div>
+                </div>
+              </div>
+              );
+            })}
           </div>
         </div>
       )}

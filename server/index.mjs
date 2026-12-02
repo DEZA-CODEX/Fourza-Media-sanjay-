@@ -161,6 +161,7 @@ const VALID_PLACEMENTS = new Set([
   'home-before-contact',
   'portfolio-bottom',
   'gallery-bottom',
+  'founders-bottom',
 ]);
 
 function sanitizeSiteContent(raw) {
@@ -220,7 +221,45 @@ function sanitizeSiteContent(raw) {
       id: clean(logo?.id, 80) || `client-${idx + 1}`,
       src: normalizeImageUrl(logo?.src, 480),
       alt: clean(logo?.alt, 140) || `Client logo ${idx + 1}`,
+      ...(clean(logo?.position, 40) ? { position: clean(logo?.position, 40) } : {}),
     })).filter((logo) => Boolean(logo.src));
+  }
+
+  if (Array.isArray(raw.founders)) {
+    out.founders = raw.founders.slice(0, 30).map((founder, idx) => {
+      const roles = Array.isArray(founder?.roles)
+        ? founder.roles.slice(0, 12).map((r) => clean(r, 80)).filter(Boolean)
+        : [];
+      const role = clean(founder?.role, 180) || (roles.length > 0 ? roles.join(' · ') : 'Co-Founder');
+      const skills = Array.isArray(founder?.skills)
+        ? founder.skills.slice(0, 16).map((skill, sIdx) => ({
+            id: clean(skill?.id, 80) || `skill-${idx + 1}-${sIdx + 1}`,
+            title: clean(skill?.title, 80) || `Skill ${sIdx + 1}`,
+            description: cleanMultiline(skill?.description, 400),
+            icon: clean(skill?.icon, 40) || 'sparkles',
+          })).filter((s) => Boolean(s.title))
+        : undefined;
+      const instagram = clean(founder?.instagram, 300);
+      const linkedin = clean(founder?.linkedin, 300);
+      const email = clean(founder?.email, 254);
+      const slug = clean(founder?.slug, 80).toLowerCase().replace(/[^a-z0-9-]/g, '-');
+      return {
+        id: clean(founder?.id, 80) || `founder-${idx + 1}`,
+        ...(slug ? { slug } : {}),
+        name: clean(founder?.name, 120) || `Founder ${idx + 1}`,
+        role,
+        ...(roles.length > 0 ? { roles } : {}),
+        bio: cleanMultiline(founder?.bio, 800),
+        image: normalizeImageUrl(founder?.image, 1200),
+        imagePosition: clean(founder?.imagePosition, 40) || 'center 12%',
+        standingImage: normalizeImageUrl(founder?.standingImage, 1600),
+        standingImagePosition: clean(founder?.standingImagePosition, 40) || 'center bottom',
+        ...(skills && skills.length > 0 ? { skills } : {}),
+        ...(instagram && isSafeUrl(instagram, false) ? { instagram } : {}),
+        ...(linkedin && isSafeUrl(linkedin, false) ? { linkedin } : {}),
+        ...(email ? { email } : {}),
+      };
+    }).filter((founder) => Boolean(founder.name));
   }
 
   if (Array.isArray(raw.customContainers)) {
@@ -528,7 +567,21 @@ app.get('/api/contact', async (_req, res) => {
   res.set('Cache-Control', 'public, max-age=300'); res.json({ email, phones: phone.split('/').map((part) => part.trim()).filter(Boolean) });
 });
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
-if (isProduction) app.use(express.static(path.join(root, 'dist'), { index: false, redirect: false }));
+if (isProduction) {
+  app.use(
+    express.static(path.join(root, 'dist'), {
+      index: false,
+      redirect: false,
+      setHeaders(res, filePath) {
+        if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (/\.(png|jpe?g|webp|avif|svg|woff2?)$/i.test(filePath)) {
+          res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+        }
+      },
+    }),
+  );
+}
 else {
   const { createServer } = await import('vite');
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'spa' });

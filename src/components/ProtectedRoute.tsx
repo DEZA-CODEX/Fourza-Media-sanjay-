@@ -53,11 +53,11 @@ export default function ProtectedRoute({ children, requireAdmin = true }: Protec
           </h1>
           <p className="mt-4 text-sm leading-6 text-white/65">
             You are signed in as <strong className="text-white">{userEmail || 'an authenticated user'}</strong>, which
-            is not listed in <code className="text-brand">public.fourza_admin_users</code>.
+            does not have an active Super Admin or Content Editor login.
           </p>
           <p className="mt-3 text-xs leading-5 text-white/45">
-            Ask an existing administrator to add your user ID to the admin allowlist in Supabase, or sign in with an
-            authorized admin account.
+            Ask the Super Admin to create or enable your Content Editor login inside the Admin panel, or sign in with an
+            authorized account.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <button

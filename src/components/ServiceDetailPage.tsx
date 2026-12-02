@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { handleDriveImageError } from '../data/driveMedia';
 import type { Service } from '../data/services';
@@ -29,9 +29,12 @@ export default function ServiceDetailPage({ service, allServices = services }: S
   const heroSectionRef = useRef<HTMLElement | null>(null);
   const heroImgRef = useRef<HTMLImageElement | null>(null);
 
-  const related = service.related
-    .map((slug) => allServices.find((item) => item.slug === slug))
-    .filter((item): item is Service => Boolean(item));
+  const related = useMemo(() => {
+    const bySlug = new Map(allServices.map((item) => [item.slug, item]));
+    return service.related
+      .map((slug) => bySlug.get(slug))
+      .filter((item): item is Service => Boolean(item));
+  }, [allServices, service.related]);
 
   useEffect(() => {
     document.title = seoTitles[service.slug] ?? `Fourza Media | ${service.title}`;
@@ -57,41 +60,56 @@ export default function ServiceDetailPage({ service, allServices = services }: S
         });
       }
 
-      gsap.from('[data-gsap="detail-hero"]', {
-        y: 30,
-        opacity: 0,
-        duration: 0.85,
-        stagger: 0.1,
-        ease: 'power4.out',
-      });
-
-      gsap.from('[data-gsap="detail-story"]', {
-        y: 30,
-        opacity: 0,
-        duration: 0.8,
-        stagger: 0.12,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '[data-gsap="detail-story"]',
-          start: 'top 85%',
-          once: true,
+      gsap.fromTo(
+        '[data-gsap="detail-hero"]',
+        { y: 30, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.85,
+          stagger: 0.1,
+          ease: 'power4.out',
+          clearProps: 'transform,opacity',
         },
-      });
+      );
+
+      gsap.fromTo(
+        '[data-gsap="detail-story"]',
+        { y: 30, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.8,
+          stagger: 0.12,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: '[data-gsap="detail-story"]',
+            start: 'top 85%',
+            once: true,
+          },
+        },
+      );
 
       const highlights = gsap.utils.toArray<HTMLElement>('[data-gsap="detail-highlight"]');
       if (highlights.length > 0) {
-        gsap.from(highlights, {
-          y: 26,
-          opacity: 0,
-          duration: 0.7,
-          stagger: 0.1,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: highlights[0],
-            start: 'top 86%',
-            once: true,
+        gsap.fromTo(
+          highlights,
+          { y: 26, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.7,
+            stagger: 0.1,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: highlights[0],
+              start: 'top 86%',
+              once: true,
+            },
           },
-        });
+        );
       }
 
       const frames = gsap.utils.toArray<HTMLElement>('[data-gsap="detail-frame"]');
@@ -115,32 +133,42 @@ export default function ServiceDetailPage({ service, allServices = services }: S
 
       const relatedCards = gsap.utils.toArray<HTMLElement>('[data-gsap="detail-related"]');
       if (relatedCards.length > 0) {
-        gsap.from(relatedCards, {
-          y: 24,
-          opacity: 0,
-          duration: 0.65,
-          stagger: 0.08,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: relatedCards[0],
-            start: 'top 88%',
-            once: true,
+        gsap.fromTo(
+          relatedCards,
+          { y: 24, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.65,
+            stagger: 0.08,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: relatedCards[0],
+              start: 'top 88%',
+              once: true,
+            },
           },
-        });
+        );
       }
 
-      gsap.from('[data-gsap="detail-cta"]', {
-        y: 28,
-        opacity: 0,
-        duration: 0.75,
-        stagger: 0.1,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: '[data-gsap="detail-cta"]',
-          start: 'top 86%',
-          once: true,
+      gsap.fromTo(
+        '[data-gsap="detail-cta"]',
+        { y: 28, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.75,
+          stagger: 0.1,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: '[data-gsap="detail-cta"]',
+            start: 'top 86%',
+            once: true,
+          },
         },
-      });
+      );
     }, mainRef);
 
     return () => ctx.revert();

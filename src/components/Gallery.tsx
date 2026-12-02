@@ -18,21 +18,32 @@ export function GalleryPreview({ items }: GalleryProps) {
   return <CameraBurstGallery items={items} />;
 }
 
-function ProgressiveTileImage({ src, alt, position }: { src: string; alt: string; position?: string }) {
+function ProgressiveTileImage({
+  src,
+  alt,
+  position,
+  priority = false,
+}: {
+  src: string;
+  alt: string;
+  position?: string;
+  priority?: boolean;
+}) {
   const [loaded, setLoaded] = useState(false);
 
   return (
     <img
       src={src}
       alt={alt}
-      loading="lazy"
+      loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : 'low'}
       decoding="async"
       referrerPolicy="no-referrer"
       draggable={false}
       onLoad={() => setLoaded(true)}
       onError={handleDriveImageError}
       style={{ objectPosition: position || 'center center' }}
-      className={`block h-auto w-full select-none transition-all duration-700 ease-out group-hover:scale-[1.05] ${
+      className={`block h-auto w-full select-none transition-transform duration-700 ease-out group-hover:scale-[1.05] ${
         loaded ? 'img-loaded' : 'img-loading'
       }`}
     />
@@ -56,13 +67,18 @@ export default function Gallery({ items, customContainers = [] }: GalleryProps) 
   useEffect(() => {
     if (prefersReducedMotion() || !mainRef.current) return;
     const ctx = gsap.context(() => {
-      gsap.from('[data-gsap="gallery-header"]', {
-        y: 30,
-        opacity: 0,
-        duration: 0.8,
-        stagger: 0.1,
-        ease: 'power4.out',
-      });
+      gsap.fromTo(
+        '[data-gsap="gallery-header"]',
+        { y: 30, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.8,
+          stagger: 0.1,
+          ease: 'power4.out',
+          clearProps: 'transform,opacity',
+        },
+      );
     }, mainRef);
     return () => ctx.revert();
   }, []);
@@ -183,10 +199,16 @@ export default function Gallery({ items, customContainers = [] }: GalleryProps) 
                 key={`${activeCategory}-${item.src}-${index}`}
                 onClick={() => setActiveIndex(index)}
                 aria-label={`Open image: ${item.alt}`}
+                style={{ contentVisibility: 'auto', containIntrinsicSize: '360px 420px' }}
                 className="gallery-tile group mb-4 block w-full cursor-pointer break-inside-avoid overflow-hidden border border-white/10 bg-white/[0.02] text-left transition-all duration-300 hover:-translate-y-1 hover:border-brand/60 hover:shadow-[0_18px_40px_rgba(0,0,0,0.7),0_0_24px_rgba(255,138,0,0.14)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
               >
                 <div className="relative overflow-hidden">
-                  <ProgressiveTileImage src={item.thumbnail ?? item.src} alt={item.alt} position={item.position} />
+                  <ProgressiveTileImage
+                    src={item.thumbnail ?? item.src}
+                    alt={item.alt}
+                    position={item.position}
+                    priority={index < 6}
+                  />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-95" />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/12 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
                   <span className="absolute bottom-4 left-4 text-[9px] font-semibold uppercase tracking-[0.2em] text-white/90 transition-colors group-hover:text-brand">

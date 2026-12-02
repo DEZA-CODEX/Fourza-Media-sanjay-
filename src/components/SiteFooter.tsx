@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { ArrowUpRight, Instagram, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
-import { defaultContact } from '../data/contact';
+import { defaultContact, fetchContactInfo } from '../data/contact';
+import { getNormalizedPathname, navigate } from '../lib/router';
+import { preloadRoute } from '../lib/routePreload';
 import BrandLogo from './BrandLogo';
 
 const links = [
   ['Home', '/#home'],
   ['Portfolio', '/portfolio'],
   ['Gallery', '/gallery'],
+  ['Founders', '/founders'],
   ['About', '/#about'],
   ['Contact', '/#contact'],
   ['Admin', '/admin'],
@@ -16,19 +19,39 @@ export default function SiteFooter() {
   const [contact, setContact] = useState(defaultContact);
 
   useEffect(() => {
-    fetch('/api/contact')
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (data) {
-          setContact((prev) => ({
-            ...prev,
-            email: data.email || prev.email,
-            phones: Array.isArray(data.phones) && data.phones.length > 0 ? data.phones : prev.phones,
-          }));
-        }
-      })
-      .catch(() => {});
+    let active = true;
+    fetchContactInfo().then((info) => {
+      if (active) setContact(info);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const handleFooterNav = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    if (href.startsWith('/#')) {
+      const targetId = href.slice(2);
+      if (getNormalizedPathname() === '/') {
+        event.preventDefault();
+        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.history.replaceState({}, '', href);
+      } else {
+        event.preventDefault();
+        navigate('/', { scrollTop: true });
+        window.requestAnimationFrame(() => {
+          window.setTimeout(() => {
+            document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 80);
+        });
+      }
+      return;
+    }
+    if (href.startsWith('/')) {
+      event.preventDefault();
+      navigate(href, { scrollTop: true });
+    }
+  };
 
   return (
     <footer className="border-t border-white/10 bg-black">
@@ -62,6 +85,9 @@ export default function SiteFooter() {
                 <a
                   key={label}
                   href={href}
+                  onClick={(e) => handleFooterNav(e, href)}
+                  onMouseEnter={() => preloadRoute(href)}
+                  onFocus={() => preloadRoute(href)}
                   className="w-fit text-xs uppercase tracking-[0.18em] text-white/60 transition-colors hover:text-brand"
                 >
                   {label}

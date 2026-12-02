@@ -21,13 +21,18 @@ export default function PortfolioPage({
   useEffect(() => {
     if (prefersReducedMotion() || !mainRef.current) return;
     const ctx = gsap.context(() => {
-      gsap.from('[data-gsap="portfolio-header"]', {
-        y: 30,
-        opacity: 0,
-        duration: 0.8,
-        stagger: 0.1,
-        ease: 'power4.out',
-      });
+      gsap.fromTo(
+        '[data-gsap="portfolio-header"]',
+        { y: 30, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.8,
+          stagger: 0.1,
+          ease: 'power4.out',
+          clearProps: 'transform,opacity',
+        },
+      );
 
       const cards = gsap.utils.toArray<HTMLElement>('[data-gsap="portfolio-card"]');
       if (cards.length > 0) {

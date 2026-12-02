@@ -14,6 +14,7 @@ import {
   Settings,
   ShieldCheck,
   Trash2,
+  UserCog,
   X,
 } from 'lucide-react';
 import { defaultContact } from '../data/contact';
@@ -24,6 +25,7 @@ import { supabase } from '../lib/supabaseClient';
 import { invalidateSiteContentCache } from '../lib/useSiteContent';
 import BrandLogo from './BrandLogo';
 import ContainerBuilderPanel from './admin/ContainerBuilderPanel';
+import EditorAccessPanel from './admin/EditorAccessPanel';
 import MediaManagerPanel from './admin/MediaManagerPanel';
 
 type Enquiry = {
@@ -49,7 +51,7 @@ type SettingsData = {
   notify_admin: boolean;
 };
 
-type AdminTab = 'media' | 'containers' | 'enquiries' | 'settings';
+type AdminTab = 'media' | 'containers' | 'enquiries' | 'editors' | 'settings';
 
 const statuses = ['NEW', 'READ', 'IN_PROGRESS', 'RESPONDED', 'CLOSED'];
 const panel = 'border border-white/10 bg-white/[0.035]';
@@ -87,6 +89,8 @@ export default function AdminDashboard() {
   const [password, setPassword] = useState('');
 
   const authenticated = useSupabaseMode ? Boolean(auth.userId && auth.isAdmin) : legacyAuth;
+  const isSuperAdmin = useSupabaseMode ? auth.isSuperAdmin : true;
+  const isEditor = useSupabaseMode ? auth.isEditor : false;
   const email = useSupabaseMode ? (auth.userEmail ?? '') : legacyEmail;
 
   const [tab, setTab] = useState<AdminTab>('media');
@@ -213,9 +217,18 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (!authenticated) return;
     loadSiteContent().catch((e) => setError(e.message));
-    loadEnquiries().catch((e) => setError(e.message));
-    loadSettings().catch((e) => setError(e.message));
-  }, [authenticated, loadSiteContent, loadEnquiries, loadSettings]);
+    if (isSuperAdmin) {
+      loadEnquiries().catch((e) => setError(e.message));
+      loadSettings().catch((e) => setError(e.message));
+    }
+  }, [authenticated, isSuperAdmin, loadSiteContent, loadEnquiries, loadSettings]);
+
+  // Keep Content Editors strictly within Media & Extra Containers tabs
+  useEffect(() => {
+    if (!isSuperAdmin && (tab === 'enquiries' || tab === 'editors' || tab === 'settings')) {
+      setTab('media');
+    }
+  }, [isSuperAdmin, tab]);
 
   const visible = useMemo(
     () =>
@@ -260,13 +273,25 @@ export default function AdminDashboard() {
     setSuccess('');
     setBusy(true);
     try {
+      // Defense-in-depth alongside Postgres trigger: Content Editors never overwrite Founders or founders-bottom containers
+      const payloadToSave: SiteContent = isSuperAdmin
+        ? draftContent
+        : {
+            ...draftContent,
+            founders: savedContent.founders,
+            customContainers: [
+              ...draftContent.customContainers.filter((c) => c.placement !== 'founders-bottom'),
+              ...savedContent.customContainers.filter((c) => c.placement === 'founders-bottom'),
+            ],
+          };
+
       if (useSupabaseMode && supabase) {
         const updatedAt = new Date().toISOString();
         const { error: dbErr } = await supabase
           .from('fourza_site_content')
-          .upsert({ id: 1, content: draftContent, updated_at: updatedAt }, { onConflict: 'id' });
+          .upsert({ id: 1, content: payloadToSave, updated_at: updatedAt }, { onConflict: 'id' });
         if (dbErr) throw new Error(dbErr.message);
-        const merged = mergeSiteContent(draftContent);
+        const merged = mergeSiteContent(payloadToSave);
         setSavedContent(merged);
         setDraftContent(merged);
         setContentUpdatedAt(updatedAt);
@@ -277,7 +302,7 @@ export default function AdminDashboard() {
 
       const result = await api<{ content: Partial<SiteContent>; updatedAt: string }>('/api/admin/site-content', {
         method: 'PUT',
-        body: JSON.stringify({ content: draftContent }),
+        body: JSON.stringify({ content: payloadToSave }),
       });
       const merged = mergeSiteContent(result.content);
       setSavedContent(merged);
@@ -500,9 +525,21 @@ export default function AdminDashboard() {
             <a href="/" className="group inline-flex items-center gap-3" aria-label="Fourza Media Private Limited home">
               <BrandLogo size="sm" />
             </a>
-            <span className="inline-flex items-center gap-1.5 border border-brand/35 bg-brand/10 px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-brand">
-              {useSupabaseMode && <ShieldCheck className="h-3 w-3" />}
-              {useSupabaseMode ? 'SUPABASE AUTH' : localMode ? 'ADMIN · LOCAL' : 'ADMIN'}
+            <span
+              className={`inline-flex items-center gap-1.5 border px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] ${
+                isEditor
+                  ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300'
+                  : 'border-brand/35 bg-brand/10 text-brand'
+              }`}
+            >
+              {isEditor ? <UserCog className="h-3 w-3" /> : useSupabaseMode && <ShieldCheck className="h-3 w-3" />}
+              {useSupabaseMode
+                ? isSuperAdmin
+                  ? 'SUPER ADMIN'
+                  : 'CONTENT EDITOR'
+                : localMode
+                  ? 'ADMIN · LOCAL'
+                  : 'ADMIN'}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -541,9 +578,14 @@ export default function AdminDashboard() {
                   Extra <span className="text-brand">Containers.</span>
                 </>
               )}
-              {tab === 'enquiries' && (
+              {isSuperAdmin && tab === 'enquiries' && (
                 <>
                   Enquiries<span className="text-brand">.</span>
+                </>
+              )}
+              {tab === 'editors' && (
+                <>
+                  Editor <span className="text-brand">Logins.</span>
                 </>
               )}
               {tab === 'settings' && (
@@ -558,9 +600,22 @@ export default function AdminDashboard() {
             {(
               [
                 ['media', 'Images & Media', Images],
-                ['containers', `Extra Containers (${draftContent.customContainers.length})`, LayoutGrid],
-                ['enquiries', `Enquiries (${counts.total})`, Mail],
-                ['settings', 'Settings', Settings],
+                [
+                  'containers',
+                  `Extra Containers (${
+                    isSuperAdmin
+                      ? draftContent.customContainers.length
+                      : draftContent.customContainers.filter((c) => c.placement !== 'founders-bottom').length
+                  })`,
+                  LayoutGrid,
+                ],
+                ...(isSuperAdmin
+                  ? ([
+                      ['enquiries', `Enquiries (${counts.total})`, Mail],
+                      ...(useSupabaseMode ? ([['editors', 'Editor Logins', UserCog]] as const) : []),
+                      ['settings', 'Settings', Settings],
+                    ] as const)
+                  : []),
               ] as const
             ).map(([key, label, Icon]) => (
               <button
@@ -606,33 +661,35 @@ export default function AdminDashboard() {
                   Discard
                 </button>
               )}
-              {!confirmReset ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(true)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 border border-white/15 px-3.5 py-2.5 text-[9px] uppercase tracking-[0.16em] text-white/55 hover:border-red-400/50 hover:text-red-300"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" /> Reset Defaults
-                </button>
-              ) : (
-                <div className="inline-flex items-center gap-2 border border-red-400/40 bg-red-500/10 px-3 py-1.5">
-                  <span className="text-[10px] text-red-200">Reset all media &amp; containers?</span>
+              {isSuperAdmin && (
+                !confirmReset ? (
                   <button
                     type="button"
-                    disabled={busy}
-                    onClick={resetSiteContent}
-                    className="cursor-pointer bg-red-500 px-2.5 py-1 text-[9px] font-bold uppercase text-white"
+                    onClick={() => setConfirmReset(true)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 border border-white/15 px-3.5 py-2.5 text-[9px] uppercase tracking-[0.16em] text-white/55 hover:border-red-400/50 hover:text-red-300"
                   >
-                    Confirm
+                    <RotateCcw className="h-3.5 w-3.5" /> Reset Defaults
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(false)}
-                    className="cursor-pointer text-[9px] uppercase text-white/60 hover:text-white"
-                  >
-                    Cancel
-                  </button>
-                </div>
+                ) : (
+                  <div className="inline-flex items-center gap-2 border border-red-400/40 bg-red-500/10 px-3 py-1.5">
+                    <span className="text-[10px] text-red-200">Reset all media &amp; containers?</span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={resetSiteContent}
+                      className="cursor-pointer bg-red-500 px-2.5 py-1 text-[9px] font-bold uppercase text-white"
+                    >
+                      Confirm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReset(false)}
+                      className="cursor-pointer text-[9px] uppercase text-white/60 hover:text-white"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )
               )}
               <button
                 type="button"
@@ -667,16 +724,36 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {tab === 'media' && <MediaManagerPanel content={draftContent} onChange={setDraftContent} />}
+        {isEditor && (
+          <div className="mb-5 flex items-center gap-2.5 border border-white/12 bg-white/[0.025] px-4 py-3 text-xs text-white/70">
+            <UserCog className="h-4 w-4 shrink-0 text-emerald-300" />
+            <span>
+              Signed in as <strong className="text-white">Content Editor</strong> — you can update Gallery, Hero
+              Slider, Portfolio &amp; Services, Client Logos, and Extra Containers. The Founders page, Enquiries, and
+              Settings are managed exclusively by the Super Admin.
+            </span>
+          </div>
+        )}
+
+        {tab === 'media' && (
+          <MediaManagerPanel
+            content={draftContent}
+            onChange={setDraftContent}
+            canManageFounders={isSuperAdmin}
+          />
+        )}
 
         {tab === 'containers' && (
           <ContainerBuilderPanel
             containers={draftContent.customContainers}
+            canManageFounders={isSuperAdmin}
             onChange={(customContainers) => setDraftContent({ ...draftContent, customContainers })}
           />
         )}
 
-        {tab === 'settings' && (
+        {isSuperAdmin && tab === 'editors' && useSupabaseMode && <EditorAccessPanel />}
+
+        {isSuperAdmin && tab === 'settings' && (
           <form onSubmit={saveSettings} className={`${panel} max-w-3xl p-5 sm:p-8`}>
             <p className="section-kicker">Business settings</p>
             <h2 className="mt-4 font-display text-3xl font-bold uppercase">Contact &amp; delivery</h2>
@@ -723,7 +800,7 @@ export default function AdminDashboard() {
           </form>
         )}
 
-        {tab === 'enquiries' && (
+        {isSuperAdmin && tab === 'enquiries' && (
           <>
             <div className="mb-7 grid grid-cols-2 gap-3 lg:grid-cols-5">
               {[

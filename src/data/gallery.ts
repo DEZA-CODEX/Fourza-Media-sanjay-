@@ -57,13 +57,13 @@ const driveGalleryItems = interleaveGroups([
 
 const supplementalGalleryItems: GalleryItem[] = [
   {
-    src: '/services/photo-shoot-images/IMG_5790.JPG.jpeg',
+    src: '/gallery-preview/IMG_5790.jpg',
     thumbnail: '/gallery-preview/IMG_5790.jpg',
     alt: 'Bridal portrait in traditional wedding attire',
     category: 'Weddings',
   },
   {
-    src: '/services/photo-shoot-images/DSC01993-Edited.png',
+    src: '/gallery-preview/DSC01993-Edited.jpg',
     thumbnail: '/gallery-preview/DSC01993-Edited.jpg',
     alt: 'Fashion portrait from a creative model shoot',
     category: 'Model Shoots',
@@ -79,7 +79,7 @@ const supplementalGalleryItems: GalleryItem[] = [
     category: 'Advertisements',
   },
   {
-    src: '/services/photo-shoot-images/IMG_5791.JPG.jpeg',
+    src: '/gallery-preview/IMG_5791.jpg',
     thumbnail: '/gallery-preview/IMG_5791.jpg',
     alt: 'Wedding portrait captured in natural light',
     category: 'Weddings',
@@ -90,7 +90,7 @@ const supplementalGalleryItems: GalleryItem[] = [
     category: 'Branding',
   },
   {
-    src: '/services/photo-shoot-images/DSC01671-Edited.png',
+    src: '/gallery-preview/DSC01671-Edited.jpg',
     thumbnail: '/gallery-preview/DSC01671-Edited.jpg',
     alt: 'Studio fashion portrait in monochrome',
     category: 'Photography',

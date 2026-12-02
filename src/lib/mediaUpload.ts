@@ -12,7 +12,7 @@ export const ALLOWED_IMAGE_TYPES = [
 ] as const;
 
 export type AllowedImageMime = (typeof ALLOWED_IMAGE_TYPES)[number];
-export type MediaFolder = 'gallery' | 'hero' | 'services' | 'clients' | 'containers';
+export type MediaFolder = 'gallery' | 'hero' | 'services' | 'clients' | 'containers' | 'founders';
 
 export type UploadedMediaFile = {
   url: string;

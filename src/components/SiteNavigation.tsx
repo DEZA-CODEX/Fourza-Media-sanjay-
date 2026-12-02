@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
+import { navigate, usePathname } from '../lib/router';
+import { preloadRoute } from '../lib/routePreload';
 import BrandLogo from './BrandLogo';
 
 const links = [
   { label: 'Home', href: '/#home', section: 'home' },
   { label: 'Portfolio', href: '/portfolio', section: 'portfolio' },
   { label: 'Gallery', href: '/gallery', section: 'gallery' },
+  { label: 'Founders', href: '/founders', section: 'founders' },
   { label: 'About', href: '/#about', section: 'about' },
   { label: 'Contact', href: '/#contact', section: 'contact' },
 ];
@@ -13,15 +16,45 @@ const links = [
 export default function SiteNavigation() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const pathname = usePathname();
 
-  const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
   const currentPage = pathname.startsWith('/portfolio')
     ? 'portfolio'
     : pathname === '/gallery'
       ? 'gallery'
-      : pathname === '/'
-        ? 'home'
-        : '';
+      : pathname.startsWith('/founders')
+        ? 'founders'
+        : pathname === '/'
+          ? 'home'
+          : '';
+
+  const handleNavClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    setMenuOpen(false);
+
+    if (href.startsWith('/#')) {
+      const targetId = href.slice(2);
+      if (pathname === '/') {
+        event.preventDefault();
+        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.history.replaceState({}, '', href);
+      } else {
+        event.preventDefault();
+        navigate('/', { scrollTop: true });
+        window.requestAnimationFrame(() => {
+          window.setTimeout(() => {
+            document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 80);
+        });
+      }
+      return;
+    }
+
+    if (href.startsWith('/')) {
+      event.preventDefault();
+      navigate(href, { scrollTop: true });
+    }
+  };
 
   // rAF-throttled scroll listener inspired by OneFam's glass navbar transition
   useEffect(() => {
@@ -85,6 +118,7 @@ export default function SiteNavigation() {
         >
           <a
             href="/#home"
+            onClick={(e) => handleNavClick(e, '/#home')}
             className="group flex items-center drop-shadow-[0_2px_8px_rgba(0,0,0,0.55)] transition-transform duration-300 hover:scale-[1.02]"
             aria-label="Fourza Media Private Limited home"
           >
@@ -98,6 +132,9 @@ export default function SiteNavigation() {
                 <a
                   key={link.label}
                   href={link.href}
+                  onClick={(e) => handleNavClick(e, link.href)}
+                  onMouseEnter={() => preloadRoute(link.href)}
+                  onFocus={() => preloadRoute(link.href)}
                   aria-current={isActive ? 'page' : undefined}
                   className={`group relative py-2 text-[11px] font-semibold uppercase tracking-[0.25em] transition-colors duration-300 ${
                     isActive ? 'text-white' : 'text-white/85 hover:text-brand'
@@ -118,6 +155,7 @@ export default function SiteNavigation() {
 
           <a
             href="/#contact"
+            onClick={(e) => handleNavClick(e, '/#contact')}
             className="hidden rounded-full bg-brand px-5 py-3 text-[9px] font-bold uppercase tracking-[0.17em] text-black shadow-[0_4px_20px_rgba(255,138,0,0.28)] transition-all duration-300 hover:-translate-y-0.5 hover:scale-[1.03] hover:bg-white active:scale-95 md:inline-flex lg:px-6 lg:text-[10px]"
           >
             Send Enquiry
@@ -170,7 +208,8 @@ export default function SiteNavigation() {
                 <a
                   key={link.label}
                   href={link.href}
-                  onClick={() => setMenuOpen(false)}
+                  onClick={(e) => handleNavClick(e, link.href)}
+                  onFocus={() => preloadRoute(link.href)}
                   className={`group flex items-center justify-between border-b border-white/10 py-4 transition-colors ${
                     isActive ? 'text-brand' : 'text-white/85 hover:text-brand'
                   }`}
@@ -191,7 +230,7 @@ export default function SiteNavigation() {
 
           <a
             href="/#contact"
-            onClick={() => setMenuOpen(false)}
+            onClick={(e) => handleNavClick(e, '/#contact')}
             className="inline-flex items-center justify-center gap-2 rounded-full bg-brand px-6 py-4 text-xs font-bold uppercase tracking-[0.2em] text-black transition-all duration-300 hover:bg-white active:scale-95"
           >
             Send Enquiry <ArrowUpRight className="h-4 w-4" />

@@ -1,13 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, KeyRound, LogIn, LogOut, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, KeyRound, LogIn, LogOut, ShieldCheck, UserCog } from 'lucide-react';
 import { PRIMARY_ADMIN_EMAIL, useAuth } from '../lib/AuthContext';
 import { getSafeNextPath, navigate } from '../lib/router';
 import BrandLogo from './BrandLogo';
 
 type AuthMode = 'signin' | 'reset';
+type LoginRoleTab = 'super_admin' | 'editor';
 
 export default function LoginPage() {
   const { configured, loading, userId, userEmail, isAdmin, signIn, resetPassword, signOut } = useAuth();
+  const [roleTab, setRoleTab] = useState<LoginRoleTab>('super_admin');
   const [mode, setMode] = useState<AuthMode>('signin');
   const [email, setEmail] = useState(PRIMARY_ADMIN_EMAIL);
   const [password, setPassword] = useState('');
@@ -16,7 +18,7 @@ export default function LoginPage() {
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    document.title = 'Fourza Media | Admin Sign In';
+    document.title = 'Fourza Media | Studio Sign In';
   }, []);
 
   useEffect(() => {
@@ -24,6 +26,19 @@ export default function LoginPage() {
       navigate(getSafeNextPath('/admin'), { replace: true });
     }
   }, [loading, userId, isAdmin]);
+
+  const switchRoleTab = (next: LoginRoleTab) => {
+    setRoleTab(next);
+    setMode('signin');
+    setError('');
+    setNotice('');
+    setPassword('');
+    if (next === 'super_admin') {
+      setEmail(PRIMARY_ADMIN_EMAIL);
+    } else if (email.trim().toLowerCase() === PRIMARY_ADMIN_EMAIL) {
+      setEmail('');
+    }
+  };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -92,11 +107,11 @@ export default function LoginPage() {
           </div>
           <p className="section-kicker">Unauthorized account</p>
           <h1 className="section-title mt-4 text-4xl">
-            Admin <span className="text-brand">only.</span>
+            Access <span className="text-brand">restricted.</span>
           </h1>
           <p className="mt-4 text-sm leading-6 text-white/65">
-            Signed in as <strong className="text-white">{userEmail}</strong>, which is not authorized for the Fourza
-            Media admin panel.
+            Signed in as <strong className="text-white">{userEmail}</strong>, which does not have active Super Admin or
+            Content Editor access.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <button
@@ -132,12 +147,46 @@ export default function LoginPage() {
           <BrandLogo size="sm" />
         </div>
 
-        <p className="section-kicker">Supabase Auth · Owner Only</p>
+        {/* Role Selector Tabs: Super Admin vs Content Editor */}
+        <div className="mb-6 grid grid-cols-2 border border-white/15 bg-black/60 p-1">
+          <button
+            type="button"
+            onClick={() => switchRoleTab('super_admin')}
+            className={`inline-flex cursor-pointer items-center justify-center gap-1.5 px-3 py-2.5 text-[9px] font-bold uppercase tracking-[0.16em] transition-colors ${
+              roleTab === 'super_admin'
+                ? 'bg-brand text-black'
+                : 'text-white/60 hover:text-white'
+            }`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5" /> Super Admin
+          </button>
+          <button
+            type="button"
+            onClick={() => switchRoleTab('editor')}
+            className={`inline-flex cursor-pointer items-center justify-center gap-1.5 px-3 py-2.5 text-[9px] font-bold uppercase tracking-[0.16em] transition-colors ${
+              roleTab === 'editor'
+                ? 'bg-brand text-black'
+                : 'text-white/60 hover:text-white'
+            }`}
+          >
+            <UserCog className="h-3.5 w-3.5" /> Content Editor
+          </button>
+        </div>
+
+        <p className="section-kicker">
+          {roleTab === 'super_admin' ? 'Owner Access · Full Control' : 'Editor Access · Site Images & Content'}
+        </p>
         <h1 className="section-title mt-4 text-4xl sm:text-5xl">
           {mode === 'signin' ? (
-            <>
-              Admin <span className="text-brand">login.</span>
-            </>
+            roleTab === 'super_admin' ? (
+              <>
+                Super <span className="text-brand">Admin.</span>
+              </>
+            ) : (
+              <>
+                Editor <span className="text-brand">Login.</span>
+              </>
+            )
           ) : (
             <>
               Reset <span className="text-brand">password.</span>
@@ -145,23 +194,33 @@ export default function LoginPage() {
           )}
         </h1>
 
-        <div className="mt-5 flex items-center gap-2.5 border border-brand/30 bg-brand/10 px-3.5 py-2.5 text-xs text-white/80">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-brand" />
-          <span>
-            Restricted to authorized admin email only. Public signup is disabled.
-          </span>
+        <div className="mt-5 flex items-start gap-2.5 border border-brand/30 bg-brand/10 px-3.5 py-2.5 text-xs leading-5 text-white/80">
+          {roleTab === 'super_admin' ? (
+            <>
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
+              <span>Full access to site media, Founders page, enquiries, settings, and creating Editor logins.</span>
+            </>
+          ) : (
+            <>
+              <UserCog className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
+              <span>
+                Use the Content Editor login ID &amp; password created by the Super Admin. Editors can update site
+                photos &amp; content; Founders and settings remain Super Admin only.
+              </span>
+            </>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 grid gap-4">
           <label className="grid gap-2 text-[10px] uppercase tracking-[0.16em] text-white/50">
-            Admin Email
+            {roleTab === 'super_admin' ? 'Super Admin Email' : 'Editor Login Email'}
             <input
               required
               type="email"
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder={PRIMARY_ADMIN_EMAIL}
+              placeholder={roleTab === 'super_admin' ? PRIMARY_ADMIN_EMAIL : 'editor@fourzamedia.com'}
               className="border border-white/15 bg-black px-4 py-3 text-sm normal-case tracking-normal text-white outline-none transition-colors placeholder:text-white/25 focus:border-brand"
             />
           </label>
@@ -182,13 +241,13 @@ export default function LoginPage() {
           )}
 
           {error && (
-            <p role="alert" className="border border-red-400/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200">
+            <p role="alert" className="border border-red-400/30 bg-red-500/10 px-3.5 py-2.5 text-xs leading-5 text-red-200">
               {error}
             </p>
           )}
 
           {notice && (
-            <p role="status" className="border border-brand/35 bg-brand/10 px-3.5 py-2.5 text-xs text-white/90">
+            <p role="status" className="border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs leading-5 text-emerald-200">
               {notice}
             </p>
           )}
@@ -198,36 +257,56 @@ export default function LoginPage() {
             disabled={busy}
             className="mt-1 inline-flex cursor-pointer items-center justify-center gap-2 bg-brand px-5 py-4 text-[10px] font-bold uppercase tracking-[0.2em] text-black transition-colors hover:bg-white disabled:opacity-50"
           >
-            {mode === 'signin' ? <LogIn className="h-4 w-4" /> : <KeyRound className="h-4 w-4" />}
-            {busy ? 'Please wait...' : mode === 'signin' ? 'Sign In' : 'Send Reset Link'}
+            {mode === 'signin' ? (
+              <>
+                <LogIn className="h-4 w-4" />
+                {busy
+                  ? 'Signing in...'
+                  : roleTab === 'super_admin'
+                    ? 'Sign In as Super Admin'
+                    : 'Sign In as Content Editor'}
+              </>
+            ) : (
+              <>
+                <KeyRound className="h-4 w-4" />
+                {busy ? 'Sending reset link...' : 'Send Reset Link'}
+              </>
+            )}
           </button>
-
-          {mode === 'signin' ? (
-            <button
-              type="button"
-              onClick={() => {
-                setMode('reset');
-                setError('');
-                setNotice('');
-              }}
-              className="mt-1 inline-flex cursor-pointer items-center justify-center gap-1.5 text-[10px] uppercase tracking-[0.16em] text-white/45 transition-colors hover:text-brand"
-            >
-              <KeyRound className="h-3.5 w-3.5" /> Forgot password?
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setMode('signin');
-                setError('');
-                setNotice('');
-              }}
-              className="mt-1 cursor-pointer text-[10px] uppercase tracking-[0.16em] text-white/50 hover:text-brand"
-            >
-              Back to Sign In
-            </button>
-          )}
         </form>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5 text-[10px] uppercase tracking-[0.16em] text-white/45">
+          {roleTab === 'super_admin' ? (
+            mode === 'signin' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('reset');
+                  setError('');
+                  setNotice('');
+                }}
+                className="cursor-pointer transition-colors hover:text-brand"
+              >
+                Forgot password?
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signin');
+                  setError('');
+                  setNotice('');
+                }}
+                className="cursor-pointer transition-colors hover:text-brand"
+              >
+                Back to Sign In
+              </button>
+            )
+          ) : (
+            <span className="text-white/40">Need a password reset? Contact Super Admin.</span>
+          )}
+          <span className="font-mono text-[9px] text-white/30">Invite-Only Access</span>
+        </div>
       </div>
     </main>
   );

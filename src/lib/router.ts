@@ -6,11 +6,24 @@ export function getNormalizedPathname(): string {
   return window.location.pathname.replace(/\/+$/, '') || '/';
 }
 
-export function navigate(to: string, options: { replace?: boolean } = {}): void {
+export function scrollToTopInstant(): void {
+  const html = document.documentElement;
+  const prevBehavior = html.style.scrollBehavior;
+  html.style.scrollBehavior = 'auto';
+  window.scrollTo(0, 0);
+  html.scrollTop = 0;
+  document.body.scrollTop = 0;
+  html.style.scrollBehavior = prevBehavior;
+}
+
+export function navigate(to: string, options: { replace?: boolean; scrollTop?: boolean } = {}): void {
   if (options.replace) {
     window.history.replaceState({}, '', to);
   } else {
     window.history.pushState({}, '', to);
+  }
+  if (options.scrollTop && !to.includes('#')) {
+    scrollToTopInstant();
   }
   window.dispatchEvent(new Event(NAV_EVENT));
 }

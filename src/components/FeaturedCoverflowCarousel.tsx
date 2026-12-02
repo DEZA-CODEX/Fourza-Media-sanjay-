@@ -99,13 +99,13 @@ export default function FeaturedCoverflowCarousel({ items }: FeaturedCoverflowCa
     return () => observer.disconnect();
   }, []);
 
-  // 2-second continuous auto-scroll
+  // 2-second continuous auto-scroll (stable interval without recreating on every slide tick)
   useEffect(() => {
     if (total <= 1 || isPaused || !isInView) return;
     if (prefersReducedMotion()) return;
     const timer = window.setInterval(next, 2000);
     return () => window.clearInterval(timer);
-  }, [activeIndex, isInView, isPaused, next, total]);
+  }, [isInView, isPaused, next, total]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
